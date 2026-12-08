@@ -490,6 +490,9 @@ const past = new THREE.Scene();
 
 const rtPresent = new THREE.WebGLRenderTarget(4, 4);
 const rtPast = new THREE.WebGLRenderTarget(4, 4);
+// each world's depth too, for the depth of field in the compositing pass
+rtPresent.depthTexture = new THREE.DepthTexture(4, 4);
+rtPast.depthTexture = new THREE.DepthTexture(4, 4);
 
 const postScene = new THREE.Scene();
 const postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -502,13 +505,50 @@ const post = new THREE.ShaderMaterial({
     uPulse: { value: 0 },             // the compass heartbeat
     uTime: { value: 0 },
     uExposure: { value: 1.7 },        // brightens the present's darks (1 = as rendered)
+    // depth of field: what's at uFocus (m from the camera) is sharp; nearer and further blur, up to uMaxPx
+    dA: { value: rtPresent.depthTexture },
+    dB: { value: rtPast.depthTexture },
+    uNear: { value: 0.1 }, uFar: { value: 500 },
+    uFocus: { value: 6 },
+    uAperture: { value: 0.5 },        // how soft the far background gets (0 = no blur)
+    uEdge: { value: 0.35 },           // extra softness toward the frame's edges, for what's behind the focus
+    uMaxPx: { value: 10 },
   },
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
   fragmentShader: `
     uniform sampler2D tA; uniform sampler2D tB;
     uniform vec2 uRes; uniform float uR; uniform float uPulse; uniform float uTime; uniform float uExposure;
+    uniform sampler2D dA; uniform sampler2D dB;
+    uniform float uNear; uniform float uFar; uniform float uFocus; uniform float uAperture; uniform float uEdge; uniform float uMaxPx;
     varying vec2 vUv;
     float rand(vec2 c){ return fract(sin(dot(c, vec2(12.9898, 78.233))) * 43758.5453); }
+    // metres from the camera, from the depth buffer
+    float viewZ(float d){ float z = d * 2.0 - 1.0; return 2.0 * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); }
+    // circle of confusion, 0..1 of uMaxPx: by distance from the focus, plus a falloff toward the frame's edges
+    // (only for what lies behind the focus, so Hajin stays sharp near the edge)
+    float coc(float d, vec2 uv){
+      float z = viewZ(d);
+      float c = uAperture * abs(z - uFocus) / z * (z < uFocus ? 1.6 : 1.0);
+      float e = smoothstep(0.3, 0.8, length((uv - 0.5) * vec2(1.25, 1.0)));
+      c += uEdge * e * smoothstep(uFocus * 1.05, uFocus * 1.8, z);
+      return clamp(c, 0.0, 1.0);
+    }
+    // a gathered bokeh: 24 taps on a golden-angle disc; a tap only counts as far as its own blur reaches, so the
+    // sharp subject doesn't smear out over the soft background behind it
+    vec3 dof(sampler2D t, sampler2D dt, vec2 uv){
+      vec3 c0 = texture2D(t, uv).rgb;
+      float k = coc(texture2D(dt, uv).r, uv);
+      if (k < 0.04) return c0;
+      vec3 acc = c0; float ws = 1.0;
+      for (int i = 0; i < 24; i++) {
+        float r = sqrt((float(i) + 0.5) / 24.0) * k;
+        float a = float(i) * 2.39996;
+        vec2 su = uv + vec2(cos(a), sin(a)) * r * uMaxPx / uRes;
+        float w = clamp((coc(texture2D(dt, su).r, su) - r) * 8.0 + 1.0, 0.0, 1.0);
+        acc += texture2D(t, su).rgb * w; ws += w;
+      }
+      return acc / ws;
+    }
     void main(){
       vec2 px = vUv * uRes;
       float s = uRes.y / 640.0;
@@ -516,12 +556,12 @@ const post = new THREE.ShaderMaterial({
       float vig = smoothstep(0.95, 0.25, length(q * vec2(1.25, 1.0)));
 
       // present: graded colour, vignette, film grain
-      vec3 a = texture2D(tA, vUv).rgb;
+      vec3 a = dof(tA, dA, vUv);
       a = a * uExposure / (1.0 + a * (uExposure - 1.0));                 // lifts the shadows, highlights stay put
       vec3 pres = a * mix(0.66, 1.0, vig) + (rand(px + fract(uTime) * 91.0) - 0.5) * 0.045;
 
       // past: high-key monochrome rebuilt as copperplate hatching
-      vec3 b = texture2D(tB, vUv).rgb;
+      vec3 b = uR > 0.001 ? dof(tB, dB, vUv) : vec3(0.0);
       float lum = smoothstep(0.04, 0.92, dot(b, vec3(0.299, 0.587, 0.114)));
       float d = 1.0 - lum;
       float f1 = abs(sin(dot(px, vec2(0.62, 0.78)) / (1.9 * s)));
@@ -2138,6 +2178,23 @@ const worldQ = buildWorld(past, 'past');
 const fireLight = new THREE.PointLight(0xff8a3a, 2.4, 16, 2);
 fireLight.position.set(FIRE_X, 0.9, 1.0);
 present.add(fireLight);
+// the camp at night: the world around is let down almost to black, the fire alone lights Hajin and the ground near
+// it, and a cold light from high behind the ruins catches only the tops and edges of what stands back there, so the
+// background reads as dark silhouettes in layers. (CAMP: how dark the world gets, the fog it sinks into, the rim)
+const CAMP = { env: 0.16, fog: 0x0b1017, fogAdd: 0.012, exposure: 0.7, rim: 0.32, fire: 2.1, reach: 6, x0: 11, x1: 24 };
+const campRim = new THREE.DirectionalLight(0x9db8dc, 0);
+campRim.position.set(-6, 1.5, -34);                 // level and behind: catches the back edges, not the ground
+present.add(campRim);
+const _campFog = new THREE.Color(CAMP.fog);
+// 0..1: how much of the camp's night is on (by Hajin's place, eased)
+function campLight(dt) {
+  const k = S.level === 'near' ? Math.max(0, Math.min(1, (CAMP.x1 - S.x) / (CAMP.x1 - CAMP.x0))) : 0;
+  S.campK = S.campK === undefined ? k : S.campK + (k - S.campK) * Math.min(1, dt * 1.5);
+  campRim.intensity = CAMP.rim * S.campK;
+  fireLight.distance = lerp(16, CAMP.reach, S.campK);           // the firelight falls off within a few metres
+  post.uniforms.uExposure.value = Math.max(0.6, 1.7 * SET.brightness) * lerp(1, CAMP.exposure, S.campK);
+  return S.campK;
+}
 // The campfire's flames, drawn by a shader rather than solid shapes: on a card that always faces the camera,
 // two layers of noise climb upward at different speeds and bend a tapering tongue of flame from side to side, tear
 // its edges into licks that break off as they rise, and grade it from a white-yellow core through orange to a deep
@@ -3579,7 +3636,9 @@ const INTRO_SHOTS = [
   { t0: 15.6, t1: 22.2, from: [2.95, 1.02, 2.45], to: [2.55, 0.98, 1.95], look: [1.25, 0.96, 0.2], look2: [1.25, 0.93, 0.2] },  // in on his face, from the front
   { t0: 22.2, t1: 99, from: [2.15, 1.14, 2.0], to: [2.3, 1.18, 2.3], look: [1.28, 1.06, 0.2], look2: [1.3, 1.04, 0.2] },     // awake
 ];
-const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3();
+const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
+// the opening's rack focus: on the radio, then pulled back onto Hajin dozing behind it
+const INTRO_RACK = { from: 5.2, to: 7.6, at: [1.25, 0.95, 0.2] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
   S.radio = true; S.radioLine = 0; S.radioTimer = INTRO.open;
@@ -3656,6 +3715,12 @@ function introCamera(shake) {
   const u = Math.min(1, (t - sh.t0) / Math.min(8, sh.t1 - sh.t0)), e = u * u * (3 - 2 * u);
   _iP.set(...sh.from).lerp(_iG.set(...sh.to), e);
   _iL.set(...sh.look).lerp(_iG.set(...sh.look2), e);
+  S.introFocus = S.introFocus || new THREE.Vector3();
+  S.introFocus.copy(_iL);
+  if (sh === INTRO_SHOTS[0] && t > INTRO_RACK.from) {
+    const r = Math.min(1, (t - INTRO_RACK.from) / (INTRO_RACK.to - INTRO_RACK.from));
+    S.introFocus.lerp(_iG.set(...INTRO_RACK.at), r * r * (3 - 2 * r));
+  }
   // after he wakes, ease over to the play camera, which has been framing the camp underneath all along
   const k = Math.max(0, Math.min(1, (t - INTRO.blend) / (INTRO.end - INTRO.blend))), b = k * k * (3 - 2 * k);
   _iP.lerp(camera.position, b);
@@ -3900,7 +3965,8 @@ function update(dt) {
   const t = S.time;
 
   // fire flicker, glows
-  fireLight.intensity = (2.1 + Math.sin(t * 11) * 0.25 + Math.sin(t * 23.7) * 0.18 + Math.random() * 0.2) * (S.intro ? 1 - 0.4 * S.intro.hit : 1);
+  const campK = campLight(dt);
+  fireLight.intensity = (1 + (CAMP.fire - 1) * campK) * (2.1 + Math.sin(t * 11) * 0.25 + Math.sin(t * 23.7) * 0.18 + Math.random() * 0.2) * (S.intro ? 1 - 0.4 * S.intro.hit : 1);
   updateFire(t, dt);
   fragLight.intensity = 0.7 + Math.sin(t * 2.4) * 0.3;
   bandageLight.intensity = 0.6 + Math.sin(t * 2.4) * 0.3;
@@ -4314,7 +4380,7 @@ function update(dt) {
   }
 
   // light: the tunnel is dark except for mushrooms and Hajin's flashlight
-  S.envLight += ((tunnel ? 0.16 : 1) - S.envLight) * Math.min(1, dt * 3);
+  S.envLight += ((tunnel ? 0.16 : lerp(1, CAMP.env, S.campK)) - S.envLight) * Math.min(1, dt * 3);
   worldP.lights.forEach(([l, base], i) => { l.intensity = base * S.envLight * lightTune(LIGHT_KEYS[i]); });
   // fog over the whole world, eased from place to place (FOG_AT): thick and pale out of doors, so each layer of
   // ruins further back sits a shade lighter in the haze than the one before and the space reads in depth; the
@@ -4326,8 +4392,8 @@ function update(dt) {
   S.fogPD = S.fogPD === undefined ? F[2] : S.fogPD + (F[2] - S.fogPD) * Math.min(1, dt * 1.5);
   // scaled by the shot distance so a wide or tight shot keeps the same amount of haze on Hajin
   const fogScale = Math.min(1, 31 / S.camD);   // only thinned for wide shots; close shots keep the background haze
-  present.fog.density = S.fogD * fogScale * lightTune('fog');
-  present.fog.color.copy(S.fogC);
+  present.fog.density = (S.fogD + CAMP.fogAdd * S.campK) * fogScale * lightTune('fog');
+  present.fog.color.copy(S.fogC).lerp(_campFog, S.campK);
   past.fog.density = S.fogPD * fogScale * lightTune('fog');
   flashlight.intensity = tunnel ? 6 : 0;
   torchSpill.intensity = tunnel ? 1.6 : 0;
@@ -4393,6 +4459,11 @@ function update(dt) {
   else if (street) { shot = 9; tilt = 0.18; yaw = -0.26; }
   else if (field) { shot = S.x > FIELD_END - 22 ? 34 : 13; tilt = 0.14; yaw = -0.32; }    // the empty field; far out toward the silhouette
 
+  // standing still, the shot slowly pushes in on him; it eases back out once he moves
+  const still = !S.intro && !S.sitting && !S.ladder && Math.abs(S.vel) < 0.05 && Math.abs(S.vz || 0) < 0.05;
+  S.idleT = still ? (S.idleT || 0) + dt : Math.max(0, (S.idleT || 0) - dt * 3);
+  if (shot < 14) { const u = Math.max(0, Math.min(1, (S.idleT - 3) / 7)); shot *= 1 - 0.12 * u * u * (3 - 2 * u); }
+
   // looking around: the arrows, or the pointer held near the top/bottom (or sides) of the frame. The middle of the
   // frame is a dead zone, so an idle mouse doesn't drift the shot
   const edge = (v, dz) => Math.abs(v) < dz ? 0 : Math.sign(v) * (Math.abs(v) - dz) / (1 - dz);
@@ -4447,6 +4518,9 @@ function update(dt) {
   // earth of the bank and the cliff would hide him
   if (S.level === 'river') camera.position.x = Math.max(RIVER_X0 + 0.8, Math.min(RIVER_X1 - 0.8, camera.position.x));
   camera.lookAt(S.camX, S.camY, S.camLZ);
+  // a hand-held operator leans a touch into his run
+  S.roll = (S.roll || 0) + (-S.vel * 0.006 - (S.roll || 0)) * Math.min(1, dt * 1.5);
+  camera.rotateZ(S.roll);
   if (camZ < 31) { camera.position.set(S.x, S.y + 1.2, camZ); camera.lookAt(S.x, S.y + 0.9, 0); }
   if (S.cine > 0) {
     // her close-up: the camera drifts in from her left, Hajin just past her on the right of frame
@@ -4458,6 +4532,17 @@ function update(dt) {
   worldP.skyMesh.position.x = worldQ.skyMesh.position.x = S.camX;
   worldP.skyMesh.position.y = worldQ.skyMesh.position.y = Math.max(S.camY, 0) - 4;
 
+  // depth of field: focus is pulled smoothly onto Hajin (in the opening, onto what the shot is about; in her
+  // close-up, onto her). Close shots get a shallow focus, wide ones stay mostly sharp
+  const fp = S.intro ? S.introFocus : _fv.set(S.x, S.y + 1.1 + (S.ladder ? CLIMB.foot : 0), S.z);
+  if (S.cine > 0) fp.lerp(camTo.set(SAHEE_X, 1.6, -0.6), S.cine);
+  const fd = camera.position.distanceTo(fp);
+  S.focus = S.focus > 0 && !cut ? S.focus + (fd - S.focus) * Math.min(1, dt * (S.intro ? 2.5 : 4)) : fd;
+  const wideK = Math.max(0, Math.min(1, (S.camD - 9) / 20));
+  post.uniforms.uFocus.value = S.focus;
+  post.uniforms.uAperture.value = S.intro ? 0.8 : lerp(0.6, 0.15, wideK);
+  post.uniforms.uEdge.value = S.intro ? 0.55 : lerp(0.45, 0.12, wideK);
+  post.uniforms.uNear.value = camera.near; post.uniforms.uFar.value = camera.far;
   post.uniforms.uR.value = dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
   post.uniforms.uPulse.value = S.pulse;
 }
@@ -4477,6 +4562,7 @@ function resize() {
   rtPresent.setSize(w * pr, h * pr);
   rtPast.setSize(w * pr, h * pr);
   post.uniforms.uRes.value.set(w * pr, h * pr);
+  post.uniforms.uMaxPx.value = 10 * h * pr / 720;               // the same softness at any window size
   camera.aspect = ASPECT;
   camera.updateProjectionMatrix();
 }
@@ -4492,6 +4578,7 @@ function frameLoop(now) {
     camera.position.set(1 + Math.sin(now / 4000) * 0.6, 4.2, 31);
     camera.lookAt(1, 3.4, 0);
     placeHajin('sit', 1.0, 0, 1, dt);
+    post.uniforms.uFocus.value = 31; post.uniforms.uAperture.value = 0.35; post.uniforms.uEdge.value = 0.4;
   }
   if (!UI.paused) update(dt);
   if (S.started && !UI.paused) { checkAchievements(dt); updateKeyGuide(dt); }
