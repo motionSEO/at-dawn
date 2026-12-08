@@ -2885,6 +2885,12 @@ function poseMix(r, kind, dt, dir) {
     turnBone(r.b.Head, _ax, 0.38);
     r.compasses[side === 'Right' ? 0 : 1].visible = true;
   }
+  const hb = kind === 'sit' ? introHead() : 0;            // the opening: dozing over, then jolting awake
+  if (hb) {
+    _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
+    turnBone(r.b.Head, _ax, hb);
+    turnBone(r.b.Spine, _ax, hb * 0.3);
+  }
 }
 
 let rigs = null, mixRigs = null;
@@ -3199,7 +3205,7 @@ function applyBrightness() { post.uniforms.uExposure.value = Math.max(0.6, 1.7 *
 // ---------------------------------------------------------------------------
 const EN = {
   // hints
-  '라디오 끄기': 'Turn off the radio', '라디오': 'Radio', '일어나기': 'Stand up', '누르고 있기 · 숨기': 'Hold · hide',
+  '라디오 끄기': 'Turn off the radio', '라디오': 'Radio', '일어나기': 'Stand up', '건너뛰기': 'Skip', '누르고 있기 · 숨기': 'Hold · hide',
   '과거에 숨었던 자리를 본다': 'See where someone hid, in the past', '누르고 있기 · 숙여서 지나가기': 'Hold · crawl under',
   '점프해서 올라가기': 'Jump up onto it', '나침반 열기 · 닫기': 'Open · close the compass', '과거의 다리를 본다': 'See the bridge as it was',
   '사다리 타기': 'Take the ladder', '내려갈 길은 과거에서 찾는다': 'The way down is in the past', '오르기 · 내려가기': 'Climb up · down',
@@ -3512,7 +3518,7 @@ function menuKey(e) {
   }
 }
 function menuAction(act, from) {
-  if (act === 'new') { closeAllMenus(); resetState(); start(); }
+  if (act === 'new') { closeAllMenus(); resetState(); start(false, true); }   // a new game opens on the cinematic
   else if (act === 'load' || act === 'ach' || act === 'settings') openPanel(act, from);
   else if (act === 'quit') {
     UI.quit = true;
@@ -3533,17 +3539,120 @@ applyBrightness();
 const saheePlaying = () => S.saheeT >= 0 && !S.saheeDone;
 const busy = () => S.anim || S.fade || S.docOpen || S.ended || S.grab || saheePlaying();
 
-function start(force = false) {
+function start(force = false, intro = false) {
   if (S.started || (!READY && !force)) return;                 // still loading: the title holds
   READY = true; document.getElementById('titleBoot').classList.add('loaded');
   S.started = true;
   audioInit();
   applySound();
-  showKeyGuide();
+  if (intro) beginIntro(); else showKeyGuide();
   $('tally').textContent = T('기억 조각') + ' ' + S.fragments + ' / 3';
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('titleScreen').classList.add('fade');
   $('editToggle').hidden = false;                 // the title screen shows nothing but the logo
+}
+
+// ---------------------------------------------------------------------------
+// Opening cinematic (new game only): the radio in the dark → Hajin dozing by the fire → the ground starts to
+// shake under a giant's far-off steps, nearer and louder → the last one: black → he wakes with a gasp → play.
+// All in-engine: the camp, the fire and the Mixamo Hajin as they are in play. Esc / Enter / Space skips it.
+// ---------------------------------------------------------------------------
+const INTRO = {
+  black: 1.2, open: 3.6,                                   // black, then the picture fades up by this time
+  steps: [9.5, 12.9, 15.6, 17.8, 19.6, 21.0],              // the giant's footsteps, closing in
+  last: 22.2,                                              // the last, biggest one: the frame cuts to black
+  wake: 22.9,                                              // ...and opens on his gasp
+  blend: 25.4, end: 28.0,                                  // the shot hands over to the play camera between these
+};
+// shots: camera from→to, looking from→to, over [t0, t1)
+const INTRO_SHOTS = [
+  { t0: 0, t1: 8.6, from: [5.4, 0.62, 2.7], to: [4.9, 0.7, 2.25], look: [4.25, 0.36, 0.85], look2: [3.6, 0.5, 0.6] },     // the radio
+  { t0: 8.6, t1: 15.6, from: [4.3, 0.55, 3.6], to: [3.85, 0.62, 3.1], look: [1.4, 0.95, 0.2], look2: [1.35, 0.92, 0.2] },   // low, past the fire
+  { t0: 15.6, t1: 22.2, from: [2.5, 1.18, 2.7], to: [2.05, 1.12, 1.85], look: [1.3, 1.02, 0.2], look2: [1.28, 1.0, 0.2] },  // in on his face
+  { t0: 22.2, t1: 99, from: [2.15, 1.14, 2.0], to: [2.3, 1.18, 2.3], look: [1.28, 1.06, 0.2], look2: [1.3, 1.04, 0.2] },     // awake
+];
+const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3();
+function beginIntro() {
+  S.intro = { t: 0, step: 0, hit: 0, woke: false };
+  S.radio = true; S.radioLine = 0; S.radioTimer = INTRO.open;
+  $('veil').style.opacity = '1';
+  $('veil').style.background = '#000';
+}
+function endIntro() {
+  if (!S.intro) return;
+  S.intro = null;
+  $('veil').style.opacity = '0';
+  S.quake = 0;
+  S.heardLines = Math.max(S.heardLines, 5);                // straight to "→ stand up"
+  hint('', '', '');
+  showKeyGuide();
+}
+// "헉": a sharp breath in (noise swept up through a vocal-ish band), then a shaky breath out
+function gasp() {
+  if (!audio.ready) return;
+  const { ctx, master } = audio, t = ctx.currentTime;
+  const breath = (at, dur, f0, f1, vol) => {
+    const s = audio.noise();
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.2;
+    f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(vol, t + at + Math.min(0.05, dur * 0.2));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + dur);
+    s.connect(f).connect(g).connect(master); s.stop(t + at + dur + 0.05);
+  };
+  breath(0, 0.32, 900, 1900, 0.55);                        // 헉
+  breath(0.55, 0.7, 1300, 700, 0.18);                      // ...하아
+  breath(1.5, 0.6, 1200, 650, 0.12);
+}
+// one footstep of something huge: a deep thud with a long tail, a crack of the radio, the camp shaking
+function giantStep(k) {
+  blip(42, 1.4, 0.45 + 0.5 * k, 0.8);
+  blip(75, 0.6, 0.25 + 0.35 * k, 1);
+  if (S.radio) blip(2600, 0.25 + 0.3 * k, 0.12 + 0.2 * k, 0.8);
+  S.quake = Math.max(S.quake, 0.06 + 0.5 * k);
+  S.intro.hit = 1;
+}
+function updateIntro(dt) {
+  const I = S.intro;
+  I.t += dt;
+  const t = I.t;
+  I.hit *= Math.exp(-dt * 3);
+  while (I.step < INTRO.steps.length && t >= INTRO.steps[I.step]) giantStep(I.step++ / (INTRO.steps.length - 1) * 0.75);
+  if (I.step === INTRO.steps.length && t >= INTRO.last) { I.step++; giantStep(1.15); S.radio = false; subQueue = []; }
+  if (!I.woke && t >= INTRO.wake) {
+    I.woke = true;
+    gasp();
+    S.beat = 0; S.quake = 0.25;                            // the heartbeat punch-in, as when the compass opens
+    setTimeout(() => blip(55, 0.3, 0.5, 1), 120); setTimeout(() => blip(48, 0.4, 0.4, 1), 470);
+  }
+  // the picture: black, fading up; at the last step cut to black, opened again by the gasp
+  const o = t < INTRO.black ? 1 : t < INTRO.open ? 1 - (t - INTRO.black) / (INTRO.open - INTRO.black)
+    : t >= INTRO.last && t < INTRO.wake ? 1 : 0;
+  $('veil').style.opacity = String(o);
+  hint('skip', 'Esc', '건너뛰기');
+  if (t >= INTRO.end) endIntro();
+}
+// how far his head hangs (radians, + is down): dozing, then snapping up on the gasp and settling
+function introHead() {
+  const I = S.intro;
+  if (!I) return 0;
+  if (I.t < INTRO.wake) return 0.62 + Math.sin(I.t * 1.1) * 0.04 + I.hit * 0.08;
+  const u = I.t - INTRO.wake;
+  return -0.22 * Math.exp(-u * 1.4) * Math.cos(u * 2.2) + 0.08 * (1 - Math.exp(-u * 0.8));
+}
+function introCamera(shake) {
+  const t = S.intro.t;
+  const sh = INTRO_SHOTS.find(s => t >= s.t0 && t < s.t1) || INTRO_SHOTS[INTRO_SHOTS.length - 1];
+  const u = Math.min(1, (t - sh.t0) / Math.min(8, sh.t1 - sh.t0)), e = u * u * (3 - 2 * u);
+  _iP.set(...sh.from).lerp(_iG.set(...sh.to), e);
+  _iL.set(...sh.look).lerp(_iG.set(...sh.look2), e);
+  // after he wakes, ease over to the play camera, which has been framing the camp underneath all along
+  const k = Math.max(0, Math.min(1, (t - INTRO.blend) / (INTRO.end - INTRO.blend))), b = k * k * (3 - 2 * k);
+  _iP.lerp(camera.position, b);
+  _iL.lerp(_iG.set(S.camX, S.camY, S.camLZ), b);
+  const s = shake * (1 - b);
+  camera.position.set(_iP.x + (Math.random() - 0.5) * s, _iP.y + (Math.random() - 0.5) * s, _iP.z + (Math.random() - 0.5) * s * 0.5);
+  camera.lookAt(_iL);
 }
 
 function toggleRadio() {
@@ -3730,6 +3839,7 @@ window.addEventListener('keydown', e => {
   // crouching holds Ctrl by default, so Ctrl + a game key mustn't reload, find, select all, save or bookmark
   if (e.ctrlKey && (bound || /^Key[ASDFRCZXWP]$/.test(e.code))) e.preventDefault();
   if (S.ended) return;
+  if (S.intro) { e.preventDefault(); if (!e.repeat && /^(Escape|Enter|Space)$/.test(e.code)) endIntro(); return; }   // the opening: only skipping
   if (e.code === 'Escape') { e.preventDefault(); if (S.docOpen) interact(); else setPaused(true); return; }
   keys[code] = true;
   if (e.repeat) return;
@@ -3742,7 +3852,7 @@ window.addEventListener('keyup', e => { keys[normKey(e.code)] = false; });
 // left click: grab / examine. Where the pointer sits in the frame steers the look (see the camera)
 const mouse = { x: 0, y: 0, in: false };
 frame.addEventListener('mousedown', e => {
-  if (e.button !== 0 || menuOpen() || S.ended || S.docOpen || (e.target.closest && e.target.closest('#editor, #editToggle, .overlay:not(.fade)'))) return;
+  if (e.button !== 0 || menuOpen() || S.ended || S.intro || S.docOpen || (e.target.closest && e.target.closest('#editor, #editToggle, .overlay:not(.fade)'))) return;
   interact();
 });
 frame.addEventListener('mousemove', e => {
@@ -3780,7 +3890,7 @@ function update(dt) {
   const t = S.time;
 
   // fire flicker, glows
-  fireLight.intensity = 2.1 + Math.sin(t * 11) * 0.25 + Math.sin(t * 23.7) * 0.18 + Math.random() * 0.2;
+  fireLight.intensity = (2.1 + Math.sin(t * 11) * 0.25 + Math.sin(t * 23.7) * 0.18 + Math.random() * 0.2) * (S.intro ? 1 - 0.4 * S.intro.hit : 1);
   updateFire(t, dt);
   fragLight.intensity = 0.7 + Math.sin(t * 2.4) * 0.3;
   bandageLight.intensity = 0.6 + Math.sin(t * 2.4) * 0.3;
@@ -3793,6 +3903,7 @@ function update(dt) {
 
   updateSubs(dt);
   updateFade(dt);
+  if (S.intro) updateIntro(dt);
 
   // compass
   // during her scene the compass is held open for Hajin, then snaps shut on its own
@@ -3845,7 +3956,7 @@ function update(dt) {
     if (k >= 1) { S.level = A.level; S.anim = null; S.y = LEVELS[S.level].y; }
   } else {
     // Little Nightmares-style: ←/→ along the path, ↑/↓ into and out of the scene, all in one stick-like vector
-    const still = S.docOpen || S.fade || S.grab || saheePlaying();
+    const still = S.intro || S.docOpen || S.fade || S.grab || saheePlaying();
     let ix = still ? 0 : (isRight() ? 1 : 0) - (isLeft() ? 1 : 0);
     let iz = still ? 0 : (isDown() ? 1 : 0) - (isUp() ? 1 : 0);
     S.duckStuck = false;
@@ -4073,7 +4184,9 @@ function update(dt) {
 
   // story beats and hints
   const giantNear = street && (G.phase === 'warn' || G.phase === 'pass');
-  if (S.fade || S.grab || S.docOpen || saheePlaying()) {
+  if (S.intro) {
+    // (the cinematic shows its own skip hint)
+  } else if (S.fade || S.grab || S.docOpen || saheePlaying()) {
     hint('', '', '');
   } else if (field && !S.saheeDone && (S.fieldStuck || !S.sawQueue)) {
     hint(S.fieldStuck ? 'fieldStuck' : 'fieldQ', 'F', S.fieldStuck ? '나침반 · 행렬을 따라간다' : '나침반', true);
@@ -4331,6 +4444,7 @@ function update(dt) {
     camera.position.lerp(camTo.set(SAHEE_X - 1.2, 1.75, 5.2), c);
     camera.lookAt(camLook.set(S.camX, S.camY, 0).lerp(camTo.set(SAHEE_X, 1.6, -0.6), c));
   }
+  if (S.intro) introCamera(shake);
   worldP.skyMesh.position.x = worldQ.skyMesh.position.x = S.camX;
   worldP.skyMesh.position.y = worldQ.skyMesh.position.y = Math.max(S.camY, 0) - 4;
 
