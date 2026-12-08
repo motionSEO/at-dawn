@@ -178,10 +178,11 @@ body { font-family: var(--sans); }
 .start { margin-top: .6em; font-family: var(--serif); color: var(--bone); font-size: clamp(11px, 1.2vw, 17px); animation: blink 2.2s ease-in-out infinite; }
 
 /* the bag: rough chalk on black, like the key guide; design 3 (categories · grid · the chosen item large) */
-.bag { --hand: "Nanum Pen Script", var(--serif); position: relative; width: min(82%, 860px); max-height: 92%; box-sizing: border-box;
+#bagScreen { background: rgba(0,0,0,.6); transition: opacity .35s ease; }
+.bag { --hand: "Nanum Pen Script", var(--serif); position: relative; width: 84%; max-height: 80%; box-sizing: border-box;
   padding: clamp(12px, 2vw, 28px); background: #0f0f0e; color: #d9d5cc; font-family: var(--serif); }
 .bag .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.bag-head { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.1em; }
+.bag-head { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: .9em; }
 .bag-title { font-size: clamp(16px, 1.9vw, 26px); font-weight: 800; letter-spacing: .3em; }
 .bag-bar { width: 5.5em; height: 5px; background: #d9d5cc; margin-top: .35em; filter: url(#chalk); }
 .bag-close { display: flex; gap: .5em; align-items: center; font-family: var(--sans); font-size: clamp(9px, .85vw, 12px); color: var(--ash); }
@@ -189,16 +190,17 @@ body { font-family: var(--sans); }
 .bag-cats { display: flex; flex-direction: column; gap: .6em; }
 .bag-cat { width: clamp(30px, 3.2vw, 44px); aspect-ratio: 1; padding: 6px; border: 1.5px solid #4d4b46; background: none; color: #77746c; filter: url(#chalk); cursor: pointer; }
 .bag-cat.on { border-color: #e8e4da; color: #e8e4da; background: #2a2a27; }
-.bag-grid { flex: none; width: min(48%, 50vh); display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, .7vw, 10px); }
+.bag-grid { flex: none; width: 54%; display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(5px, .7vw, 10px); }
 .bag-slot { position: relative; aspect-ratio: 1; padding: 17%; box-sizing: border-box; background: #1b1b19; border: 1.5px solid #33322e; color: #e8e4da; filter: url(#chalk); }
 .bag-slot.full { border-color: #8b877f; cursor: pointer; }
 .bag-slot.on { border-color: #f2eee5; background: #2c2c29; }
 .bag-slot.on::after { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(242,238,229,.35); }
 .bag svg.ic { width: 100%; height: 100%; display: block; }
 .bag-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
-.bag-name { font-size: clamp(13px, 1.45vw, 20px); font-weight: 800; letter-spacing: .1em; }
+.bag-name { font-size: clamp(13px, 1.45vw, 20px); font-weight: 800; letter-spacing: .1em; margin-bottom: .3em; }
+.bag-info { align-self: stretch; justify-content: center; }
 .bag-desc { font-family: var(--hand); font-size: clamp(13px, 1.4vw, 20px); line-height: 1.2; color: #9c988f; margin: .4em 0; min-height: 2.5em; }
-.bag-big { width: min(46%, 20vh); aspect-ratio: 1; color: #ece8de; filter: url(#chalk); margin: .3em 0 .9em; }
+.bag-big { width: 42%; aspect-ratio: 1; color: #ece8de; filter: url(#chalk); margin: .3em 0 .9em; }
 .bag-btns { display: flex; gap: .6em; justify-content: center; }
 .bag-btn { font-family: var(--serif); font-weight: 800; font-size: clamp(11px, 1vw, 14px); background: #cbc5b8; color: #151413; border: 0; padding: .5em 1.4em; cursor: pointer;
   clip-path: polygon(2% 8%, 30% 0, 62% 6%, 98% 0, 100% 55%, 97% 100%, 60% 93%, 25% 100%, 0 94%, 3% 50%); }
@@ -326,17 +328,14 @@ body { font-family: var(--sans); }
         <svg class="grain" aria-hidden="true"><rect width="100%" height="100%" filter="url(#bagDust)" opacity=".09"/><rect width="100%" height="100%" filter="url(#bagNoise)" opacity=".26"/></svg>
         <div class="bag-head">
           <div><div class="bag-title" data-en="Backpack">배낭</div><div class="bag-bar"></div></div>
-          <div class="bag-close"><span class="key" id="bagKeyCap">E</span><span data-en="Close">닫기</span></div>
         </div>
         <div class="bag-body">
           <div class="bag-cats" id="bagCats"></div>
           <div class="bag-grid" id="bagGrid"></div>
           <div class="bag-info">
             <div class="bag-name" id="bagName"></div>
-            <div class="bag-desc" id="bagDesc"></div>
             <div class="bag-big" id="bagBig"></div>
             <div class="bag-btns"><button class="bag-btn" id="bagUseBtn" type="button"></button><button class="bag-btn alt" id="bagCloseBtn" type="button" data-en="Close">닫기</button></div>
-            <div class="bag-tip" id="bagTip"></div>
           </div>
         </div>
       </div>
@@ -493,6 +492,19 @@ const CLIMBS = [{ level: 'near', x: 46, h: 0.85, half: 0.8 }];
 const FRAGMENT_X = 79;
 // the container house under the bridge (riverbed, between the piers at x 64 and 74): an old shipping container
 // someone lived in, its door on the camera side. The backpack lies at its door; picking it up opens the bag (E)
+// Round 1 is night all the way (the camp's darkness: CAMP), lit only by these: street lamps that still work, some
+// of them flickering, a weak bulb over the container house's door, a work lamp at the far ladder's foot.
+// pole: a street-lamp model stands there (its head 0.73 m out from the pole, toward +x when ry is π);
+// base: brightness; flick: how often a stutter starts (per second); dead: the share of time a stutter keeps it dark
+const NIGHT = { levels: ['near', 'river', 'far'], fill: 0.5 };
+const NIGHT_LAMPS = [
+  { pole: true, x: 19, y: 0, z: -3.2, s: 0.95, ry: Math.PI, base: 2.2, flick: 0.03, dead: 0.3 },
+  { pole: true, x: 34, y: 0, z: -3.4, s: 0.9, ry: 0, base: 2.0, flick: 0.45, dead: 0.65 },
+  { pole: true, x: 50, y: 0, z: -3.4, s: 1.0, ry: Math.PI, base: 2.2, flick: 0.08, dead: 0.4 },
+  { pole: true, x: 59.5, y: 0, z: -2.6, s: 0.95, ry: 0, base: 2.3, flick: 0.15, dead: 0.5 },
+  { pole: true, x: 104, y: 0, z: -3.2, s: 0.95, ry: Math.PI, base: 2.2, flick: 0.05, dead: 0.3 },
+  { pole: true, x: 118, y: 0, z: -3.4, s: 0.9, ry: 0, base: 2.0, flick: 0.6, dead: 0.75 },
+];
 const SHACK = { x: 69, z: -3.2, w: 6.0, d: 2.44, h: 2.6, ry: 0.05, door: -1.75, doorW: 1.1 };
 const BAG_X = SHACK.x + SHACK.door + 0.15, BAG_Z = SHACK.z + SHACK.d / 2 + 0.6;
 const nearShack = (x, z) => x > SHACK.x - SHACK.w / 2 - 0.5 && x < SHACK.x + SHACK.w / 2 + 0.5 && z < SHACK.z + SHACK.d / 2 + 1.7 && z > SHACK.z - SHACK.d / 2 - 0.4;
@@ -1497,6 +1509,9 @@ function buildWorld(scene, era) {
     for (let x = 69.5; x < 91; x += 4 + dr() * 3) sprite(scene, era, 'spr_river_debris', x, -8, -2.6 - dr() * 1.6, 0.8 + dr() * 0.4, { lit: true, flip: dr() > 0.5 });
     [72, 85].forEach(x => sprite(scene, era, 'spr_river_debris', x, -7.9, 3 + dr() * 2, 0.9, { lit: true, flip: dr() > 0.5 }));
 
+    // round 1 at night: the few street lamps still wired up along the road (their lights: NIGHT_LAMPS)
+    M('night_lamps', '가로등 (1구간 · 밤)', 'near');
+    NIGHT_LAMPS.forEach(L => { if (L.pole) prop(scene, 'lamp', L.x, L.y, L.z, L.s, L.ry); });
     M('mdl_camp', '3D 잔해 더미 (캠프)', 'near');
     prop(scene, 'rubble', -4.5, 0, -3.2, 0.55, 0.6);
   }
@@ -2353,6 +2368,56 @@ const campRim = new THREE.DirectionalLight(0x9db8dc, 0);
 campRim.position.set(-6, 1.5, -34);                 // level and behind: catches the back edges, not the ground
 present.add(campRim);
 const _campFog = new THREE.Color(CAMP.fog);
+// the night lights' glow in the air: a soft round sprite
+const glowTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.15, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+function nightLamp(pos, color, kind, L) {
+  const light = kind === 'spot' ? new THREE.SpotLight(color, 0, 15, 0.85, 0.7, 1.6) : new THREE.PointLight(color, 0, L.reach || 7, 2);
+  light.position.copy(pos);
+  if (kind === 'spot') { light.target.position.set(pos.x, pos.y - 6, pos.z + 1.6); present.add(light.target); }
+  present.add(light);
+  const bulb = new THREE.Mesh(new THREE.SphereGeometry(kind === 'spot' ? 0.1 : 0.06, 8, 6), new THREE.MeshBasicMaterial({ color }));
+  bulb.position.copy(pos).add(new THREE.Vector3(0, 0.02, 0));
+  present.add(bulb);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 }));
+  halo.position.copy(pos); halo.scale.setScalar(kind === 'spot' ? 2.6 : 1.3);
+  present.add(halo);
+  return Object.assign(L, { light, bulb, halo, on: 1, t: Math.random() * 3, burst: 0, color: new THREE.Color(color) });
+}
+const nightLights = [
+  ...NIGHT_LAMPS.map(L => nightLamp(new THREE.Vector3(L.x + (L.ry ? 0.73 : -0.73) * L.s, L.y + 4.6 * L.s, L.z), 0xffcf96, 'spot', L)),
+  // the bulb under the container house's lean-to, over its door
+  nightLamp(new THREE.Vector3(SHACK.x + SHACK.door + 0.1, -8.06 + 2.12, SHACK.z + SHACK.d / 2 + 0.25), 0xffbd73, 'point',
+    { base: 1.4, reach: 7, flick: 0.12, dead: 0.25 }),
+  // a caged work lamp on the far landing, beside the ladder's foot
+  nightLamp(new THREE.Vector3(97.2, -5.4, 6.3), 0xcfdcf2, 'point', { base: 1.1, reach: 8, flick: 0.25, dead: 0.5 }),
+];
+// a faint cold light that keeps Hajin readable in the dark away from the fire
+const nightFill = new THREE.PointLight(0x8ea4c4, 0, 6, 2);
+present.add(nightFill);
+function updateNight(dt, k) {
+  const on = S.started ? k : 0;
+  nightFill.intensity = NIGHT.fill * on * (1 - 0.8 * Math.max(0, Math.min(1, (CAMP.x1 - S.x) / 6)) * (S.level === 'near' ? 1 : 0));
+  nightFill.position.set(S.x, S.y + 2.4, S.z + 2.4);
+  nightLights.forEach(L => {
+    // mostly steady with a faint buzz; now and then a stutter: it drops out, catches, drops out again
+    L.t -= dt;
+    if (L.burst > 0) {
+      L.burst -= dt;
+      if (L.t <= 0) { L.on = Math.random() < L.dead ? 0.03 : 0.5 + Math.random() * 0.5; L.t = 0.03 + Math.random() * 0.14; }
+      if (L.burst <= 0) L.on = 1;
+    } else if (Math.random() < L.flick * dt) { L.burst = 0.25 + Math.random() * 1.4; L.t = 0; }
+    const m = L.on * (0.94 + Math.random() * 0.06) * on;
+    L.light.intensity = L.base * m;
+    L.halo.material.opacity = 0.55 * m;
+    L.bulb.material.color.copy(L.color).multiplyScalar(0.15 + 0.85 * L.on);
+  });
+}
 // 0..1: how much of the camp's night is on (by Hajin's place, eased)
 // The title screen's own lighting: the world nearly black, the fire turned down so it doesn't light his face,
 // and a cold light low behind him that only catches his outline (TITLE: camera, look, depth of field, lights)
@@ -2381,7 +2446,7 @@ function titleLight() {
   post.uniforms.uExposure.value = Math.max(0.6, 1.7 * SET.brightness) * TITLE.exposure;
 }
 function campLight(dt) {
-  const k = S.level === 'near' ? Math.max(0, Math.min(1, (CAMP.x1 - S.x) / (CAMP.x1 - CAMP.x0))) : 0;
+  const k = NIGHT.levels.includes(S.level) ? 1 : 0;                            // round 1 is night throughout
   S.campK = S.campK === undefined ? k : S.campK + (k - S.campK) * Math.min(1, dt * 1.5);
   campRim.intensity = CAMP.rim * S.campK;
   fireLight.distance = lerp(16, CAMP.reach, S.campK);           // the firelight falls off within a few metres
@@ -4240,7 +4305,7 @@ function renderBag() {
   });
   const grid = $('bagGrid');
   grid.innerHTML = '';
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 18; i++) {
     const it = list[i];
     const el = el2('div', 'bag-slot' + (it ? ' full' : '') + (it && i === BAG.sel ? ' on' : ''), undefined, grid);
     if (!it) continue;
@@ -4251,13 +4316,10 @@ function renderBag() {
   }
   const it = list[BAG.sel];
   $('bagName').textContent = it ? T(it.name) : T('비어 있음');
-  $('bagDesc').textContent = it ? T(it.desc) : '';
   $('bagBig').innerHTML = it ? ICON[it.icon] : '';
   const use = $('bagUseBtn');
   use.style.visibility = it ? '' : 'hidden';
   use.textContent = it ? T(it.doc ? '살펴보기' : it.label()) : '';
-  $('bagKeyCap').textContent = K('bag');
-  $('bagTip').textContent = T('좌클릭 · 고르기   우클릭 · 사용');
 }
 function openBag() {
   if (!S.bagGot || S.bagOpen || busy() || S.intro || !S.started || menuOpen()) return;
@@ -4282,8 +4344,8 @@ function bagKey(e, code) {
   if (e.code === 'Escape' || code === SET.keys.bag) closeBag();
   else if (is('left', 'ArrowLeft')) move(-1);
   else if (is('right', 'ArrowRight')) move(1);
-  else if (is('up', 'ArrowUp')) move(-4);
-  else if (is('down', 'ArrowDown')) move(4);
+  else if (is('up', 'ArrowUp')) move(-6);
+  else if (is('down', 'ArrowDown')) move(6);
   else if (code === SET.keys.interact || code === SET.keys.jump || e.code === 'Enter') bagUse();
 }
 $('bagUseBtn').addEventListener('click', bagUse);
@@ -4536,6 +4598,7 @@ function update(dt) {
 
   // fire flicker, glows
   const campK = campLight(dt);
+  updateNight(dt, campK);
   fireLight.intensity = (1 + (CAMP.fire - 1) * campK) * (2.1 + Math.sin(t * 11) * 0.25 + Math.sin(t * 23.7) * 0.18 + Math.random() * 0.2) * (S.intro ? 1 - 0.4 * S.intro.hit : 1);
   updateFire(t, dt);
   fragLight.intensity = 0.7 + Math.sin(t * 2.4) * 0.3;
