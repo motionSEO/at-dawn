@@ -2916,6 +2916,8 @@ function mixRig(model, clips, matFor, height) {
   const b = { Hips: bone('Hips'), Spine: bone('Spine1'), LeftUpLeg: bone('LeftUpLeg'), RightUpLeg: bone('RightUpLeg'),
     LeftLeg: bone('LeftLeg'), RightLeg: bone('RightLeg'), RightArm: bone('RightArm'), RightForeArm: bone('RightForeArm'), LeftArm: bone('LeftArm'), LeftForeArm: bone('LeftForeArm'), Head: bone('Head'),
     RightFoot: bone('RightFoot'), LeftFoot: bone('LeftFoot'), RightHand: bone('RightHand'), LeftHand: bone('LeftHand') };
+  // the fingers (only a thumb and an index chain in this rig; the index carries all four), for the laced hands
+  ['Left', 'Right'].forEach(n => ['Index1', 'Index2', 'Index3', 'Thumb1'].forEach(k => { b[n + 'Hand' + k] = bone(n + 'Hand' + k); }));
   const compasses = ['RightHand', 'LeftHand'].map(n => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 16), compassMat);
     const s = 1 / m.scale.x;                                    // bones live in the model's centimetres
@@ -2962,7 +2964,8 @@ function poseMix(r, kind, dt, dir) {
   // the head and spine get turned by hand below; put back what the clip gave them, since a clip held on one
   // frame doesn't rewrite them and the turns would pile up frame after frame
   // (the arms too: asleep they're bent by hand into his lap)
-  const held = ['Head', 'Spine', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'];
+  const held = ['Head', 'Spine', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
+    ...['Left', 'Right'].flatMap(n => ['Index1', 'Index2', 'Index3', 'Thumb1'].map(k => n + 'Hand' + k))].filter(n => r.b[n]);
   if (r.pre) held.forEach((n, i) => r.b[n].quaternion.copy(r.pre[i]));
   r.mixer.update(dt);
   r.pre = r.pre || held.map(() => new THREE.Quaternion());
@@ -2994,7 +2997,7 @@ function poseMix(r, kind, dt, dir) {
     r.compasses[side === 'Right' ? 0 : 1].visible = true;
   }
   // the opening: dozing over, then jolting awake (on the title: asleep)
-  const hb = kind === 'sit' ? (S.started ? introHead() : 0.62) : 0;
+  const hb = kind === 'sit' ? (S.started ? introHead() : LAP.head) : 0;
   if (hb) {
     _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
     turnBone(r.b.Head, _ax, hb);
@@ -3006,7 +3009,7 @@ function poseMix(r, kind, dt, dir) {
 // Asleep on the stool his forearms hang down between his knees, fingers laced: each arm is bent by a two-bone
 // reach so the hands meet just below the knees. On the title and through the dream it's full; when he wakes it
 // lets go over a second. (LAP: where the hands meet, below/ahead of the knees; how far out the elbows go)
-const LAP = { down: -0.14, ahead: -0.12, apart: 0.04, elbow: 0.9, lean: 0.5, fingers: 0.03 };
+const LAP = { down: -0.14, ahead: -0.12, apart: 0.028, elbow: 0.9, lean: 0.42, fingers: 0.03, curl: [0.9, 0.8, 0.5], head: 0.36 };
 function lapWeight() {
   if (!S.started) return 1;
   const I = S.intro;
@@ -3060,13 +3063,38 @@ function clasp(r, w) {
     aimBone(sh, el, E, w);
     aimBone(el, hand, T, w);
   });
-  // the hands turned in to each other, the fingers reaching across between them: laced
-  r.fing = r.fing || ['Left', 'Right'].map(n => r.group.getObjectByName('mixamorig' + n + 'HandIndex1'));
-  if (!r.fing[0] || !r.fing[1]) return;
-  const LH = b.LeftHand.getWorldPosition(new THREE.Vector3()), RH = b.RightHand.getWorldPosition(new THREE.Vector3());
+  // laced: the palms turned to face each other, the fingers reaching across and curled down over the back of
+  // the other hand. (The rig has only a thumb and an index chain, which carries all four fingers.)
+  const fing = n => ['Index1', 'Index2', 'Index3', 'Thumb1'].map(k => b[n + 'Hand' + k]);
+  const FS = [fing('Left'), fing('Right')];
+  if (FS.some(f => f.some(x => !x))) return;
+  const P = o => o.getWorldPosition(new THREE.Vector3());
+  const LH = P(b.LeftHand), RH = P(b.RightHand);
   const c = LH.clone().add(RH).multiplyScalar(0.5).addScaledVector(fwd, LAP.fingers).add(new THREE.Vector3(0, -0.03, 0));
-  aimBone(b.LeftHand, r.fing[0], c.clone().addScaledVector(across, Math.sign(across.dot(RH.clone().sub(LH))) * 0.06), w);
-  aimBone(b.RightHand, r.fing[1], c.clone().addScaledVector(across, Math.sign(across.dot(LH.clone().sub(RH))) * 0.06), w);
+  [['Left', 0, RH, LH], ['Right', 1, LH, RH]].forEach(([side, i, other, own]) => {
+    const hand = b[side + 'Hand'], F = FS[i];
+    const toOther = other.clone().sub(own).normalize();
+    // fingers pointing forward and down from the wrist (palms will face each other across the gap)
+    const tip = own.clone().addScaledVector(fwd, 0.06).add(new THREE.Vector3(0, -0.08, 0)).addScaledVector(toOther, 0.012);
+    aimBone(hand, F[0], tip, w);
+    // roll the hand about its fingers' line until the palm faces the other hand
+    const h = P(hand), f = P(F[0]).sub(h).normalize();
+    const palm = new THREE.Vector3(0, 0, 1).applyQuaternion(hand.getWorldQuaternion(new THREE.Quaternion()));   // (the palm is the hand's +Z)
+    const want = toOther.clone().addScaledVector(f, -toOther.dot(f)).normalize();
+    palm.addScaledVector(f, -palm.dot(f)).normalize();
+    const roll = Math.atan2(f.dot(palm.clone().cross(want)), palm.dot(want));
+    turnBone(hand, f, roll * w);
+    // curl each finger joint in toward the palm, so they wrap over the other hand
+    const n = want;
+    F.slice(0, 3).forEach((jt, k) => {
+      const fd = P(F[Math.min(k + 1, 2)]).sub(P(jt));
+      if (k === 2) fd.copy(P(jt.children[0] || jt)).sub(P(jt));
+      if (fd.lengthSq() < 1e-8) return;
+      fd.normalize();
+      turnBone(jt, fd.clone().cross(n).normalize(), LAP.curl[k] * w);
+    });
+    turnBone(F[3], f.clone().cross(n).normalize(), 0.35 * w);                    // the thumb folds in a little
+  });
 }
 
 let rigs = null, mixRigs = null;
@@ -3201,7 +3229,7 @@ function audioInit() {
 // swell: a low D with its fifth and octave, a dark minor pad that opens and closes, all in a long reverb.
 // Quiet, wide, heavy. musicStart() fades it in; musicStop(s) fades it out over s seconds and lets it go.
 // (MUSIC: overall level, the wind's and the low end's share, fade-in seconds)
-const MUSIC = { level: 0.55, wind: 0.5, low: 0.9, pad: 0.22, fadeIn: 7 };
+const MUSIC = { level: 0.55, wind: 0.24, low: 0.9, pad: 0.34, fadeIn: 7 };
 function musicStart() {
   if (!audio.ready || audio.music) return;
   const { ctx, master } = audio, t = ctx.currentTime;
@@ -3221,7 +3249,7 @@ function musicStart() {
   };
   const pan = v => { const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (p.pan) p.pan.value = v; return p; };
   // wind: three bands, each with its own gusts
-  [[380, 0.7, -0.6, 0.071, 0.9], [820, 0.9, 0.55, 0.053, 0.6], [2600, 7, 0.1, 0.037, 0.09]].forEach(([f, q, side, rate, vol], i) => {
+  [[340, 0.7, -0.6, 0.071, 0.9], [700, 0.9, 0.55, 0.053, 0.55], [2300, 7, 0.1, 0.037, 0.05]].forEach(([f, q, side, rate, vol], i) => {
     const src = audio.noise(); nodes.push(src);
     const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
     lfo(rate * 1.7, f * 0.45, bp.frequency, i * 3);
@@ -3233,8 +3261,12 @@ function musicStart() {
   // the low end: D1, A1, D2, slightly detuned pairs beating slowly, swelling in and out
   const low = ctx.createGain(); low.gain.value = MUSIC.low * 0.32;
   lfo(0.045, MUSIC.low * 0.14, low.gain);
-  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
-  low.connect(lp); lp.connect(out); lp.connect(verb);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
+  // a soft overdrive gives the low end overtones an ear (and a laptop speaker) can actually hear
+  const drive = ctx.createWaveShaper(), dc = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; dc[i] = Math.tanh(x * 2.2) / Math.tanh(2.2); }
+  drive.curve = dc;
+  low.connect(drive).connect(lp); lp.connect(out); lp.connect(verb);
   [[36.71, 1], [36.95, 0.8], [55.0, 0.55], [55.2, 0.4], [73.42, 0.3]].forEach(([f, v]) => {
     const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
     const g = ctx.createGain(); g.gain.value = v * 0.5;
@@ -3424,22 +3456,26 @@ const keys = {};
 // ---------------------------------------------------------------------------
 // Settings (kept in this browser): key bindings, language, sound, brightness
 // ---------------------------------------------------------------------------
-// controls by default (Little Nightmares-like): the arrows move (↑ into the scene, ↓ toward the camera; on a ladder,
-// up and down), Shift runs, Ctrl crouches / crawls / hides, Z jumps (and takes a ladder), X interacts (look, take,
-// go down / up; a left click too), C the compass, R the radio. Esc pauses. Every one of them can be rebound.
+// controls by default: A / D move, W into the scene and S toward the camera (on a ladder, up and down; the arrows
+// work too), Shift runs, Ctrl crouches / crawls / hides, Space jumps (and takes a ladder), a left click (or F)
+// interacts (look, take, go down / up), a right click (or C) the compass, R the radio, E the bag (to come). Esc pauses.
 const ACTIONS = ['left', 'right', 'up', 'down', 'run', 'crouch', 'jump', 'interact', 'compass', 'radio'];
-const DEFAULT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', run: 'ShiftLeft',
-  crouch: 'ControlLeft', jump: 'KeyZ', interact: 'KeyX', compass: 'KeyC', radio: 'KeyR' };
+const DEFAULT_KEYS = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', run: 'ShiftLeft',
+  crouch: 'ControlLeft', jump: 'Space', interact: 'KeyF', compass: 'KeyC', radio: 'KeyR' };
+// the arrow keys still move him whatever the bindings; a left click interacts and a right click uses the compass
+const ALT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
+const KEYS_VERSION = 2;                          // bumped when the defaults change: older saved bindings are dropped
 const store = {                                  // localStorage, which a private window or blocked storage can refuse
   get(k, d) { try { const v = localStorage.getItem('dawn.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('dawn.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 const SET = Object.assign({ lang: 'ko', volume: 0.8, brightness: 1 }, store.get('settings', {}));
+if (SET.keysVer !== KEYS_VERSION) { SET.keys = {}; SET.keysVer = KEYS_VERSION; }
 SET.keys = Object.assign({}, DEFAULT_KEYS, SET.keys || {});
 const saveSettings = () => store.set('settings', SET);
 // the right-hand Shift / Ctrl / Alt / Meta count as the left ones, so a binding works with either
 const normKey = c => c.replace(/^(Shift|Control|Alt|Meta)Right$/, '$1Left');
-const held = a => !!keys[SET.keys[a]];
+const held = a => !!keys[SET.keys[a]] || !!(ALT_KEYS[a] && keys[ALT_KEYS[a]]);
 const isLeft = () => held('left');
 const isRight = () => held('right');
 const isUp = () => held('up');            // into the scene, away from the camera
@@ -3451,7 +3487,7 @@ function keyName(code) {
   if (named[code]) return named[code];
   return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
 }
-const K = a => keyName(SET.keys[a]);              // the key bound to an action, for the hints
+const K = a => a === 'interact' ? T('좌클릭') : a === 'compass' ? T('우클릭') : keyName(SET.keys[a]);              // the key bound to an action, for the hints
 function applySound() { if (audio.ready) audio.master.gain.value = 0.7 * SET.volume; }
 function applyBrightness() { post.uniforms.uExposure.value = Math.max(0.6, 1.7 * SET.brightness); }
 
@@ -3464,7 +3500,7 @@ const EN = {
   '과거에 숨었던 자리를 본다': 'See where someone hid, in the past', '누르고 있기 · 숙여서 지나가기': 'Hold · crawl under',
   '점프해서 올라가기': 'Jump up onto it', '나침반 열기 · 닫기': 'Open · close the compass', '과거의 다리를 본다': 'See the bridge as it was',
   '사다리 타기': 'Take the ladder', '내려갈 길은 과거에서 찾는다': 'The way down is in the past', '오르기 · 내려가기': 'Climb up · down',
-  '살펴보기': 'Examine', '지하철역으로 내려가기': 'Go down into the subway', '열차 칸의 과거를 본다': 'See the car as it was',
+  '살펴보기': 'Examine', '좌클릭': 'Left click', '우클릭': 'Right click', '지하철역으로 내려가기': 'Go down into the subway', '열차 칸의 과거를 본다': 'See the car as it was',
   '지상으로 올라가기': 'Go up to the street', '낙서를 본다': 'Read the graffiti',
   // HUD, menus, settings
   '기억 조각': 'Memories', '불러오기': 'Load', '도전과제': 'Achievements', '설정': 'Settings', '저장했어요': 'Saved',
@@ -3512,7 +3548,11 @@ function renderKeyGuide() {
   cap(SET.keys.up, arrows, 'u');
   [['left', 'l'], ['down', 'd'], ['right', 'r']].forEach(([a, cls]) => cap(SET.keys[a], arrows, cls));
   [['run', '달리기'], ['crouch', '숨기 · 기어가기'], ['jump', '점프'], ['interact', '살펴보기 · 잡기'], ['compass', '나침반'],
-   ['radio', '라디오']].forEach(([a, label]) => cap(SET.keys[a], row(label)));
+   ['radio', '라디오']].forEach(([a, label]) => {
+    const k = row(label);
+    cap(SET.keys[a], k);
+    if (a === 'interact' || a === 'compass') el2('span', 'cap', T(a === 'interact' ? '좌클릭' : '우클릭'), k);
+  });
   cap('Escape', row('메뉴')).textContent = 'Esc';
 }
 function showKeyGuide() { renderKeyGuide(); S.guideT = 0; $('keyGuide').classList.add('on'); }
@@ -3950,7 +3990,7 @@ const dreaming = () => !!(S.intro && !S.intro.woke);
 function introHead() {
   const I = S.intro;
   if (!I) return 0;
-  if (I.t < INTRO.wake) return 0.62;                       // asleep: head hung, not a stir
+  if (I.t < INTRO.wake) return LAP.head;                   // asleep: head hung, not a stir
   const u = I.t - INTRO.wake;
   return -0.22 * Math.exp(-u * 1.4) * Math.cos(u * 2.2) + 0.08 * (1 - Math.exp(-u * 0.8));
 }
@@ -4158,6 +4198,8 @@ window.addEventListener('keydown', e => {
   if (bound || e.code === 'Space') e.preventDefault();
   // crouching holds Ctrl by default, so Ctrl + a game key mustn't reload, find, select all, save or bookmark
   if (e.ctrlKey && (bound || /^Key[ASDFRCZXWP]$/.test(e.code))) e.preventDefault();
+  // Ctrl + W: the browser may still close the tab, so crawling never also walks inward (and the tab asks first)
+  if (e.ctrlKey && code === SET.keys.up) return;
   if (S.ended) return;
   if (S.intro) { e.preventDefault(); if (!e.repeat && /^(Escape|Enter|Space)$/.test(e.code)) endIntro(); return; }   // the opening: only skipping
   if (e.code === 'Escape') { e.preventDefault(); if (S.docOpen) interact(); else setPaused(true); return; }
@@ -4171,7 +4213,9 @@ window.addEventListener('keydown', e => {
 window.addEventListener('keyup', e => { keys[normKey(e.code)] = false; });
 // left click: grab / examine. Where the pointer sits in the frame steers the look (see the camera)
 const mouse = { x: 0, y: 0, in: false };
+frame.addEventListener('contextmenu', e => e.preventDefault());
 frame.addEventListener('mousedown', e => {
+  if (e.button === 2 && !menuOpen() && !S.ended && !S.intro) { e.preventDefault(); toggleCompass(); return; }
   if (e.button !== 0 || menuOpen() || S.ended || S.intro || S.docOpen || (e.target.closest && e.target.closest('#editor, #editToggle, .overlay:not(.fade)'))) return;
   interact();
 });
@@ -4189,6 +4233,8 @@ function toggleCompass() {
   if (!S.compassOn) blip(2000, 0.05, 0.2);
 }
 window.addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+// mid-game, closing the tab (Ctrl + W while crawling, say) asks first
+window.addEventListener('beforeunload', e => { if (S.started && !S.ended && !new URLSearchParams(location.search).has('debug')) { e.preventDefault(); e.returnValue = ''; } });
 ['docScreen', 'bandageScreen', 'posterScreen'].forEach(id => $(id).addEventListener('click', () => { if (S.docOpen) closeDoc(); }));
 $('restart').addEventListener('click', toMainMenu);
 
