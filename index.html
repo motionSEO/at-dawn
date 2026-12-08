@@ -3158,6 +3158,7 @@ function mixRig(model, clips, matFor, height) {
     RightFoot: bone('RightFoot'), LeftFoot: bone('LeftFoot'), RightHand: bone('RightHand'), LeftHand: bone('LeftHand') };
   // the fingers (only a thumb and an index chain in this rig; the index carries all four), for the laced hands
   ['Left', 'Right'].forEach(n => ['Index1', 'Index2', 'Index3', 'Thumb1'].forEach(k => { b[n + 'Hand' + k] = bone(n + 'Hand' + k); }));
+  b.LeftShoulder = bone('LeftShoulder'); b.RightShoulder = bone('RightShoulder');        // the collarbones, to let the shoulders drop
   const compasses = ['RightHand', 'LeftHand'].map(n => {
     const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 16), compassMat);
     const s = 1 / m.scale.x;                                    // bones live in the model's centimetres
@@ -3204,7 +3205,7 @@ function poseMix(r, kind, dt, dir) {
   // the head and spine get turned by hand below; put back what the clip gave them, since a clip held on one
   // frame doesn't rewrite them and the turns would pile up frame after frame
   // (the arms too: asleep they're bent by hand into his lap)
-  const held = ['Head', 'Spine', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
+  const held = ['Head', 'Spine', 'LeftShoulder', 'RightShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand',
     ...['Left', 'Right'].flatMap(n => ['Index1', 'Index2', 'Index3', 'Thumb1'].map(k => n + 'Hand' + k))].filter(n => r.b[n]);
   if (r.pre) held.forEach((n, i) => r.b[n].quaternion.copy(r.pre[i]));
   r.mixer.update(dt);
@@ -3249,7 +3250,8 @@ function poseMix(r, kind, dt, dir) {
 // Asleep on the stool his forearms hang down between his knees, fingers laced: each arm is bent by a two-bone
 // reach so the hands meet just below the knees. On the title and through the dream it's full; when he wakes it
 // lets go over a second. (LAP: where the hands meet, below/ahead of the knees; how far out the elbows go)
-const LAP = { down: -0.14, ahead: -0.12, apart: 0.028, elbow: 0.9, lean: 0.42, fingers: 0.03, curl: [0.9, 0.8, 0.5], head: 0.36 };
+// shrug: how far the shoulders are let down (m) before the arms reach for the lap
+const LAP = { shrug: 0.1, down: -0.14, ahead: -0.12, apart: 0.028, elbow: 0.9, lean: 0.42, fingers: 0.03, curl: [0.9, 0.8, 0.5], head: 0.36 };
 function lapWeight() {
   if (!S.started) return 1;
   const I = S.intro;
@@ -3277,6 +3279,14 @@ function clasp(r, w) {
   // folded forward over his knees
   _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
   turnBone(b.Spine, _ax, LAP.lean * w);
+  // shoulders let down, slack: each collarbone tipped so the top of the arm sits LAP.shrug lower
+  ['Left', 'Right'].forEach(side => {
+    const cb = b[side + 'Shoulder'], arm = b[side + 'Arm'];
+    if (!cb || !arm) return;
+    const p = arm.getWorldPosition(new THREE.Vector3());
+    p.y -= LAP.shrug;
+    aimBone(cb, arm, p, w);
+  });
   // between the knees, a little below them
   b.LeftLeg.getWorldPosition(_kt);
   b.RightLeg.getWorldPosition(_ke);
