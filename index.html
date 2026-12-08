@@ -478,7 +478,7 @@ GIANT.speed = 2 * GIANT.len * GIANT.swing / (GIANT.stance * GIANT.cycle);
 // walking: speed in m/s, step length in m; the gait phase advances with distance, so feet don't skate
 // step lengths match the Mixamo clips' strides (walk 1.68 m, run 2.79 m per two steps); the walk is unhurried
 // like the clip's own pace, so the legs don't spin
-const GAIT = { walk: 1.45, run: 5.2, crouch: 0.8, step: 0.84, runStep: 1.395, compass: 0.9, accel: 6 };
+const GAIT = { walk: 1.45, run: 3.64, crouch: 0.8, step: 0.84, runStep: 1.395, compass: 0.9, accel: 6 };
 
 const $ = id => document.getElementById(id);
 const frame = $('frame');
@@ -3245,6 +3245,17 @@ function musicStart() {
   });
   audio.music = { out, nodes };
 }
+// on the title the score plays too, but a browser lets a page make sound only after the player has clicked or
+// pressed something: try at once, and failing that start it on the first click or key
+function titleMusic() {
+  if (S.started) return;
+  audioInit();
+  if (!audio.ready) return;
+  applySound();
+  const go = () => { if (!S.started || S.intro) musicStart(); };
+  if (audio.ctx.state === 'running') go();
+  else audio.ctx.resume().then(() => { if (audio.ctx.state === 'running') go(); }).catch(() => {});
+}
 function musicStop(fade = 6) {
   const m = audio.music;
   if (!m) return;
@@ -3781,7 +3792,7 @@ function start(force = false, intro = false) {
   S.started = true;
   audioInit();
   applySound();
-  if (intro) beginIntro(); else showKeyGuide();
+  if (intro) beginIntro(); else { showKeyGuide(); musicStop(6); }
   $('tally').textContent = T('기억 조각') + ' ' + S.fragments + ' / 3';
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('titleScreen').classList.add('fade');
@@ -3804,15 +3815,16 @@ const INTRO = {
 const INTRO_SHOTS = [
   { t0: 0, t1: 8.6, from: [5.4, 0.62, 2.7], to: [4.9, 0.7, 2.25], look: [4.25, 0.36, 0.85], look2: [3.6, 0.5, 0.6] },     // the radio
   { t0: 8.6, t1: 15.6, from: [4.3, 0.55, 3.6], to: [3.85, 0.62, 3.1], look: [1.4, 0.95, 0.2], look2: [1.35, 0.92, 0.2] },   // low, past the fire
-  { t0: 15.6, t1: 22.2, from: [2.95, 1.02, 2.45], to: [2.55, 0.98, 1.95], look: [1.25, 0.96, 0.2], look2: [1.25, 0.93, 0.2] },  // in on his face, from the front
-  { t0: 22.2, t1: 99, from: [2.15, 1.14, 2.0], to: [2.3, 1.18, 2.3], look: [1.28, 1.06, 0.2], look2: [1.3, 1.04, 0.2] },     // awake
+  // (his face is never shown whole: no rig for expressions, so it stays bowed, cut off, turned away or out of focus)
+  { t0: 15.6, t1: 22.2, from: [2.45, 0.66, 1.35], to: [2.2, 0.62, 1.05], look: [1.32, 0.6, 0.22], look2: [1.32, 0.58, 0.22] },  // in on his laced hands; his bowed head above, out of frame
+  { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
 // the opening's rack focus: on the radio, then pulled back onto Hajin dozing behind it
 const INTRO_RACK = { from: 5.2, to: 7.6, at: [1.25, 0.95, 0.2] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
-  musicStart();
+  musicStart();                                             // (already playing from the title, it just carries on)
   S.radio = true; S.radioLine = 0; S.radioTimer = INTRO.open;
   $('veil').style.opacity = '1';
   $('veil').style.background = '#000';
@@ -4774,6 +4786,11 @@ function draw() {
   renderer.render(postScene, postCam);
 }
 requestAnimationFrame(frameLoop);
+titleMusic();
+['pointerdown', 'keydown', 'touchstart'].forEach(e => window.addEventListener(e, () => {
+  if (audio.ready && audio.ctx.state === 'running' && (audio.music || S.started)) return;
+  titleMusic();
+}, { capture: true }));
 
 // ---------------------------------------------------------------------------
 // 맵 편집기 (` 또는 F2): 모듈별 위치·크기·기울기·명도·색조, 재질별 명도·색조·무늬 크기, 조명과 안개.
@@ -5000,7 +5017,7 @@ if (location.search.includes('edit')) toggleEditor(true);
 
 // ?debug: 개발용 훅 (상태 확인, 프레임 수동 진행, 카메라 확대)
 if (location.search.includes('debug')) {
-  window.__dawn = { TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
+  window.__dawn = { INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
 }
 })();
 </script>
