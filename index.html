@@ -1,6 +1,6 @@
 <title>여명 AT DAWN</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Noto+Sans+KR:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500&display=swap">
 <style>
 /* Layout: one letterboxed 2.39:1 film frame centred on black; all text lives inside the frame like burned-in subtitles. */
 :root {
@@ -177,6 +177,35 @@ body { font-family: var(--sans); }
 .controls .key { border-color: var(--ash); color: var(--bone); }
 .start { margin-top: .6em; font-family: var(--serif); color: var(--bone); font-size: clamp(11px, 1.2vw, 17px); animation: blink 2.2s ease-in-out infinite; }
 
+/* the bag: rough chalk on black, like the key guide; design 3 (categories · grid · the chosen item large) */
+.bag { --hand: "Nanum Pen Script", var(--serif); position: relative; width: min(82%, 860px); max-height: 92%; box-sizing: border-box;
+  padding: clamp(12px, 2vw, 28px); background: #0f0f0e; color: #d9d5cc; font-family: var(--serif); }
+.bag .grain { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.bag-head { position: relative; display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 1.1em; }
+.bag-title { font-size: clamp(16px, 1.9vw, 26px); font-weight: 800; letter-spacing: .3em; }
+.bag-bar { width: 5.5em; height: 5px; background: #d9d5cc; margin-top: .35em; filter: url(#chalk); }
+.bag-close { display: flex; gap: .5em; align-items: center; font-family: var(--sans); font-size: clamp(9px, .85vw, 12px); color: var(--ash); }
+.bag-body { position: relative; display: flex; gap: clamp(10px, 1.5vw, 22px); align-items: flex-start; }
+.bag-cats { display: flex; flex-direction: column; gap: .6em; }
+.bag-cat { width: clamp(30px, 3.2vw, 44px); aspect-ratio: 1; padding: 6px; border: 1.5px solid #4d4b46; background: none; color: #77746c; filter: url(#chalk); cursor: pointer; }
+.bag-cat.on { border-color: #e8e4da; color: #e8e4da; background: #2a2a27; }
+.bag-grid { flex: none; width: min(48%, 50vh); display: grid; grid-template-columns: repeat(4, 1fr); gap: clamp(5px, .7vw, 10px); }
+.bag-slot { position: relative; aspect-ratio: 1; padding: 17%; box-sizing: border-box; background: #1b1b19; border: 1.5px solid #33322e; color: #e8e4da; filter: url(#chalk); }
+.bag-slot.full { border-color: #8b877f; cursor: pointer; }
+.bag-slot.on { border-color: #f2eee5; background: #2c2c29; }
+.bag-slot.on::after { content: ''; position: absolute; inset: 4px; border: 1px solid rgba(242,238,229,.35); }
+.bag svg.ic { width: 100%; height: 100%; display: block; }
+.bag-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.bag-name { font-size: clamp(13px, 1.45vw, 20px); font-weight: 800; letter-spacing: .1em; }
+.bag-desc { font-family: var(--hand); font-size: clamp(13px, 1.4vw, 20px); line-height: 1.2; color: #9c988f; margin: .4em 0; min-height: 2.5em; }
+.bag-big { width: min(46%, 20vh); aspect-ratio: 1; color: #ece8de; filter: url(#chalk); margin: .3em 0 .9em; }
+.bag-btns { display: flex; gap: .6em; justify-content: center; }
+.bag-btn { font-family: var(--serif); font-weight: 800; font-size: clamp(11px, 1vw, 14px); background: #cbc5b8; color: #151413; border: 0; padding: .5em 1.4em; cursor: pointer;
+  clip-path: polygon(2% 8%, 30% 0, 62% 6%, 98% 0, 100% 55%, 97% 100%, 60% 93%, 25% 100%, 0 94%, 3% 50%); }
+.bag-btn.alt { background: #5f5b55; color: #e7e3d9; }
+.bag-btn:focus-visible { outline: 2px solid #f2eee5; outline-offset: 3px; }
+.bag-tip { margin-top: 1em; font-family: var(--hand); font-size: clamp(12px, 1.15vw, 16px); color: #6d6a63; white-space: pre; }
+
 .doc {
   width: min(58%, 520px); max-height: 82%; overflow: auto; box-sizing: border-box;
   background: var(--paper); color: var(--paper-ink); padding: clamp(14px, 2.6vw, 36px);
@@ -285,6 +314,32 @@ body { font-family: var(--sans); }
         </div>
       </div>
       <p class="proto" data-en="Prototype · this game is still in development">프로토타입 · 개발 중인 게임입니다</p>
+    </div>
+
+    <div class="overlay fade" id="bagScreen">
+      <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+        <filter id="chalk"><feTurbulence type="fractalNoise" baseFrequency=".05" numOctaves="3" seed="4"/><feDisplacementMap in="SourceGraphic" scale="5"/></filter>
+        <filter id="bagNoise"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .85 0 0 0 0 .85 0 0 0 0 .82 0 0 0 -1.7 1"/></filter>
+        <filter id="bagDust"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="5"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.2 1.35"/></filter>
+      </defs></svg>
+      <div class="bag" role="dialog" aria-label="배낭">
+        <svg class="grain" aria-hidden="true"><rect width="100%" height="100%" filter="url(#bagDust)" opacity=".09"/><rect width="100%" height="100%" filter="url(#bagNoise)" opacity=".26"/></svg>
+        <div class="bag-head">
+          <div><div class="bag-title" data-en="Backpack">배낭</div><div class="bag-bar"></div></div>
+          <div class="bag-close"><span class="key" id="bagKeyCap">E</span><span data-en="Close">닫기</span></div>
+        </div>
+        <div class="bag-body">
+          <div class="bag-cats" id="bagCats"></div>
+          <div class="bag-grid" id="bagGrid"></div>
+          <div class="bag-info">
+            <div class="bag-name" id="bagName"></div>
+            <div class="bag-desc" id="bagDesc"></div>
+            <div class="bag-big" id="bagBig"></div>
+            <div class="bag-btns"><button class="bag-btn" id="bagUseBtn" type="button"></button><button class="bag-btn alt" id="bagCloseBtn" type="button" data-en="Close">닫기</button></div>
+            <div class="bag-tip" id="bagTip"></div>
+          </div>
+        </div>
+      </div>
     </div>
 
     <div class="overlay fade" id="docScreen">
@@ -436,6 +491,11 @@ const DUCKS = [{ level: 'near', x0: 37.1, x1: 38.9 }];
 // h: top height (low enough to jump onto: HOP.apex); half: half its width
 const CLIMBS = [{ level: 'near', x: 46, h: 0.85, half: 0.8 }];
 const FRAGMENT_X = 79;
+// the container house under the bridge (riverbed, between the piers at x 64 and 74): an old shipping container
+// someone lived in, its door on the camera side. The backpack lies at its door; picking it up opens the bag (E)
+const SHACK = { x: 69, z: -3.2, w: 6.0, d: 2.44, h: 2.6, ry: 0.05, door: -1.75, doorW: 1.1 };
+const BAG_X = SHACK.x + SHACK.door + 0.15, BAG_Z = SHACK.z + SHACK.d / 2 + 0.6;
+const nearShack = (x, z) => x > SHACK.x - SHACK.w / 2 - 0.5 && x < SHACK.x + SHACK.w / 2 + 0.5 && z < SHACK.z + SHACK.d / 2 + 1.7 && z > SHACK.z - SHACK.d / 2 - 0.4;
 const RIVER_X0 = 62, RIVER_X1 = 98;   // the river channel, running from the horizon toward the camera
 const FIRE_X = 2.6;
 const ENTRANCE_X = 121.5;             // subway entrance on the far bank
@@ -941,6 +1001,94 @@ function pose(p, kind, t = 0) {
 // ---------------------------------------------------------------------------
 function rng(seed) { let s = seed; return () => (s = (s * 16807) % 2147483647) / 2147483647; }
 
+// corrugated steel: vertical ridges, rust bleeding down from the seams, dents; the past's copy is pale and clean
+function shackTexture(P) {
+  const c = document.createElement('canvas');
+  c.width = 256; c.height = 256;
+  const g = c.getContext('2d');
+  const r = rng(P ? 71 : 72);
+  g.fillStyle = P ? '#46514f' : '#c9c6be'; g.fillRect(0, 0, 256, 256);
+  for (let x = 0; x < 256; x += 32) {                                   // 8 ridges a metre
+    const gr = g.createLinearGradient(x, 0, x + 32, 0);
+    gr.addColorStop(0, 'rgba(0,0,0,.35)'); gr.addColorStop(.3, 'rgba(255,255,255,.10)');
+    gr.addColorStop(.55, 'rgba(255,255,255,.18)'); gr.addColorStop(.8, 'rgba(0,0,0,.18)'); gr.addColorStop(1, 'rgba(0,0,0,.4)');
+    g.fillStyle = gr; g.fillRect(x, 0, 32, 256);
+  }
+  if (P) {
+    for (let i = 0; i < 26; i++) {                                       // rust: blotches, then streaks running down
+      const x = r() * 256, y = r() * 256, rr = 6 + r() * 34;
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, 'rgba(110,52,24,.85)'); gr.addColorStop(1, 'rgba(110,52,24,0)');
+      g.fillStyle = gr; g.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
+    for (let i = 0; i < 60; i++) {
+      g.fillStyle = `rgba(${90 + r() * 40},${40 + r() * 20},18,${0.15 + r() * 0.35})`;
+      g.fillRect(r() * 256, r() * 200, 1 + r() * 3, 20 + r() * 90);
+    }
+    g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(0, 236, 256, 20);       // grime at the foot
+  }
+  for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() > 0.5 ? 255 : 0},${r() * 0.06})`; g.fillRect(r() * 256, r() * 256, 2, 2); }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 4;
+  return t;
+}
+const shackTex = {};
+function buildShack(scene, era) {
+  const P = era === 'present';
+  const base = shackTex[era] || (shackTex[era] = shackTexture(P));
+  const steel = (w, h) => {
+    const t = base.clone(); t.needsUpdate = true; t.repeat.set(w, h / 2.6);
+    return P ? new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 0.03, roughness: 0.85, metalness: 0.3 })
+      : new THREE.MeshLambertMaterial({ map: t });
+  };
+  const flat = (color, past) => P ? new THREE.MeshStandardMaterial({ color, roughness: 1 }) : new THREE.MeshLambertMaterial({ color: past });
+  const { w: L, d: D, h: H, door: dx, doorW: dw } = SHACK, t = 0.05;
+  const g = new THREE.Group();
+  g.position.set(SHACK.x, -8.06, SHACK.z);
+  g.rotation.set(0, SHACK.ry, 0.012);                                   // settled into the mud, a little off level
+  scene.add(g);
+  // the dark inside, seen through the door
+  const inside = new THREE.Mesh(new THREE.BoxGeometry(L - 0.14, H - 0.12, D - 0.14), new THREE.MeshBasicMaterial({ color: P ? 0x030303 : 0x2a2928 }));
+  inside.position.y = H / 2; g.add(inside);
+  box(g, steel(L, H), L, H, t, 0, H / 2, -D / 2);                         // back
+  [-1, 1].forEach(k => box(g, steel(D, H), t, H, D, k * L / 2, H / 2, 0));  // ends
+  box(g, steel(L, D), L + 0.08, 0.06, D + 0.08, 0, H, 0);                // roof
+  // the front, the doorway cut out of it
+  const x0 = dx - dw / 2, x1 = dx + dw / 2, dh = 2.0;
+  box(g, steel(x0 + L / 2, H), x0 + L / 2, H, t, (x0 - L / 2) / 2, H / 2, D / 2);
+  box(g, steel(L / 2 - x1, H), L / 2 - x1, H, t, (x1 + L / 2) / 2, H / 2, D / 2);
+  box(g, steel(dw, H - dh), dw, H - dh, t, dx, (H + dh) / 2, D / 2);
+  // its door leaf hangs open toward the camera, off one hinge
+  const hinge = new THREE.Group();
+  hinge.position.set(x0, 0.02, D / 2 + 0.03); hinge.rotation.set(0, -1.95, -0.05);
+  g.add(hinge);
+  box(hinge, steel(dw, dh), dw - 0.04, dh, 0.04, (dw - 0.04) / 2, dh / 2, 0);
+  // a square of boards nailed over a hole cut for a window
+  const wood = flat(0x3b2f24, 0x8f8a80);
+  [0, 1, 2].forEach(i => box(g, wood, 0.95, 0.17, 0.04, 1.2 + (i - 1) * 0.04, 1.3 + i * 0.2, D / 2 + 0.04, (i - 1) * 0.05));
+  // the lean-to: a sheet of the same steel on two posts, over the door
+  const roof = box(g, steel(2.6, 1.7), 2.6, 0.03, 1.7, dx + 0.45, 2.3, D / 2 + 0.8);
+  roof.rotation.x = 0.2;
+  [dx - 0.8, dx + 1.6].forEach(px => box(g, wood, 0.08, 2.25, 0.08, px, 1.12, D / 2 + 1.5, (px - dx) * 0.015));
+  // a tarp weighted onto the roof with a tyre, a stovepipe through it, a crate and a pallet step at the door
+  const tarp = flat(0x3d3a30, 0xb0ada5);
+  box(g, tarp, 2.8, 0.03, D + 0.3, 1.3, H + 0.06, 0.05, 0.03);
+  box(g, tarp, 2.8, 0.9, 0.03, 1.3, H - 0.38, -D / 2 - 0.12, 0.02);
+  const tyre = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.11, 8, 16), flat(0x111111, 0x5c5a56));
+  tyre.rotation.x = Math.PI / 2; tyre.position.set(1.7, H + 0.17, 0.1); g.add(tyre);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1.1, 8), flat(0x2a2522, 0x6f6c66));
+  pipe.position.set(2.3, H + 0.5, -0.55); pipe.rotation.z = 0.08; g.add(pipe);
+  box(g, wood, 0.62, 0.55, 0.62, 2.3, 0.28, D / 2 + 0.55, 0.02);
+  box(g, wood, 0.5, 0.45, 0.5, 2.75, 0.22, D / 2 + 1.1, -0.03);
+  [0, 1, 2].forEach(i => box(g, wood, 1.0, 0.04, 0.16, dx, 0.12, D / 2 + 0.2 + i * 0.22));
+  if (P) {
+    COLLIDE.push({ box: [SHACK.x - L / 2 - 0.05, SHACK.x + L / 2 + 0.05, SHACK.z - D / 2 - 0.05, SHACK.z + D / 2 + 0.05], y: -8 });
+    COLLIDE.push({ box: [SHACK.x + 1.95, SHACK.x + 3.05, SHACK.z + D / 2 + 0.2, SHACK.z + D / 2 + 1.4], y: -8, pad: 0.2 });
+    [dx - 0.8, dx + 1.6].forEach(px => COLLIDE.push({ x: SHACK.x + px, z: SHACK.z + D / 2 + 1.5, r: 0.06, y: -8, pad: 0.22 }));
+  }
+}
+
 function buildWorld(scene, era) {
   const E = ERA[era];
   const P = era === 'present';
@@ -995,10 +1143,14 @@ function buildWorld(scene, era) {
   M('river_rocks', '강바닥 돌', 'river');
   // (everything on the riverbed stands behind Hajin's line at z 0.2, so he never walks through it)
   for (let i = 0; i < 14; i++) {
-    const w = 0.6 + r() * 1.4, h = 0.4 + r() * 0.8, d = 1 + r(), x = 68.5 + r() * 23, z = -2.4 - r() * 2.2;
-    box(scene, mat(era, 'rock'), w, h, d, x, -7.8, z, r());
+    const w = 0.6 + r() * 1.4, h = 0.4 + r() * 0.8, d = 1 + r(), x = 68.5 + r() * 23, z = -2.4 - r() * 2.2, rz = r();
+    if (x - w / 2 < SHACK.x + SHACK.w / 2 + 0.4) continue;                           // the container house stands there
+    box(scene, mat(era, 'rock'), w, h, d, x, -7.8, z, rz);
     if (P) COLLIDE.push({ box: [x - w / 2, x + w / 2, z - d / 2, z + d / 2], y: -8, pad: 0.22 });
   }
+
+  M('shack', '컨테이너 집 (다리 아래)', 'river');
+  buildShack(scene, era);
 
   // bridge: a real road bridge, 12 m across (z -6..6), on two rows of piers. From the riverbed its underside is
   // a ceiling and the front row of piers frames the shot; the deck starts at each bank's edge.
@@ -1302,7 +1454,7 @@ function buildWorld(scene, era) {
   const gr = rng(57), lush = P ? 0xb6c79a : 0xffffff;
   const tuft = (name, x, z, h, sway) => {
     const flip = gr() > 0.5;
-    if (!underStairs(x, z)) sprite(scene, era, name, x, -8, z, h, { lit: true, flip, sway, tint: lush });
+    if (!underStairs(x, z) && !nearShack(x, z)) sprite(scene, era, name, x, -8, z, h, { lit: true, flip, sway, tint: lush });
   };
   for (let x = 68.4; x < 91.8; x += 0.25 + gr() * 0.25) {
     tuft(gr() > 0.45 ? 'spr_reeds_tall' : 'spr_dry_grass', x, -0.8 - gr() * 2.2, 1.4 + gr() * 1.3, 0.04);     // the wall behind
@@ -2365,6 +2517,25 @@ bandage.position.set(BANDAGE_X, TY + 0.6, -1.25);
 present.add(bandage);
 box(bandage, new THREE.MeshStandardMaterial({ color: 0xe6e0d2, emissive: 0x3a2a18, roughness: 1 }), 0.5, 0.05, 0.12, 0, 0, 0, 0.1);
 box(bandage, new THREE.MeshStandardMaterial({ color: 0x7a1f17, roughness: 1 }), 0.12, 0.055, 0.125, 0.1, 0, 0, 0.1);
+// the backpack dropped at the container house's door: canvas, a rolled blanket strapped on, straps trailing
+const backpack = new THREE.Group();
+backpack.position.set(BAG_X, -8, BAG_Z);
+backpack.rotation.y = 0.55;
+present.add(backpack);
+{
+  const canvas = new THREE.MeshStandardMaterial({ color: 0x4d4838, emissive: 0x140e06, roughness: 1 });
+  const dark = new THREE.MeshStandardMaterial({ color: 0x24211b, roughness: 1 });
+  const body = box(backpack, canvas, 0.42, 0.22, 0.52, 0, 0.12, 0, 0.12);
+  body.rotation.x = -0.08;
+  box(backpack, canvas, 0.44, 0.07, 0.22, 0, 0.24, -0.19, 0.12);                 // the flap
+  box(backpack, canvas, 0.3, 0.09, 0.22, 0.02, 0.25, 0.1, 0.12);                 // the front pocket
+  [-0.12, 0.12].forEach((x, i) => { const s = box(backpack, dark, 0.05, 0.02, 0.62, x, 0.015, 0.42, 0); s.rotation.y = (i ? -1 : 1) * 0.25; });
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.48, 10), new THREE.MeshStandardMaterial({ color: 0x5e5544, roughness: 1 }));
+  roll.rotation.z = Math.PI / 2; roll.position.set(0, 0.29, -0.3); backpack.add(roll);
+}
+const backpackLight = new THREE.PointLight(0xffb060, 0.7, 3.5, 2);
+backpackLight.position.set(BAG_X, -7.3, BAG_Z + 0.4);
+present.add(backpackLight);
 // still water filling the river channel, from the horizon to the camera; the ripple normal map drifts slowly
 const waterNormal = texture('tex_water_normal');
 waterNormal.repeat.set(6, 50);
@@ -3425,6 +3596,7 @@ function resetState() {
     sitting: true, standT: 1, hop: null, ladder: null, compassGot: false, radio: false, radioLine: 0, radioTimer: 0, heardLines: 0,
     reveal: 0, revealedBridge: false, sawCampPast: false, edgeSeen: false,
     fragments: 0, fragmentTaken: false, docOpen: '', anim: null, ended: false,
+    bagGot: false, bagOpen: false, bagOpened: false, bagHint: 0, docFromBag: false,
     camX: 1.0, camY: 3.4, time: 0, sitTimer: 0,
     // segment 2
     inTunnelOnce: false, danger: 0, signalEvent: false, learnedRadio: false, listDone: false,
@@ -3441,6 +3613,8 @@ function resetState() {
   };
   sahee.userData.head.rotation.y = 0;
   fragment.visible = true; fragLight.visible = true;
+  backpack.visible = backpackLight.visible = true;
+  if (typeof closeBagNow === 'function') closeBagNow();
   bandage.visible = false; bandageLight.visible = false;
   poster.visible = true; posterLight.visible = true;
   giant.visible = false; grabHand.visible = false;
@@ -3459,9 +3633,9 @@ const keys = {};
 // controls by default: A / D move, W into the scene and S toward the camera (on a ladder, up and down; the arrows
 // work too), Shift runs, Ctrl crouches / crawls / hides, Space jumps (and takes a ladder), a left click (or F)
 // interacts (look, take, go down / up), a right click (or C) the compass, R the radio, E the bag (to come). Esc pauses.
-const ACTIONS = ['left', 'right', 'up', 'down', 'run', 'crouch', 'jump', 'interact', 'compass', 'radio'];
+const ACTIONS = ['left', 'right', 'up', 'down', 'run', 'crouch', 'jump', 'interact', 'compass', 'radio', 'bag'];
 const DEFAULT_KEYS = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', run: 'ShiftLeft',
-  crouch: 'ControlLeft', jump: 'Space', interact: 'KeyF', compass: 'KeyC', radio: 'KeyR' };
+  crouch: 'ControlLeft', jump: 'Space', interact: 'KeyF', compass: 'KeyC', radio: 'KeyR', bag: 'KeyE' };
 // the arrow keys still move him whatever the bindings; a left click interacts and a right click uses the compass
 const ALT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
 const KEYS_VERSION = 2;                          // bumped when the defaults change: older saved bindings are dropped
@@ -3510,7 +3684,10 @@ const EN = {
   '밝기': 'Brightness', '기본값으로': 'Reset to defaults', '키를 누르세요': 'Press a key', '왼쪽으로': 'Left', '오른쪽으로': 'Right',
   '안쪽으로 · 사다리 오르기': 'Into the scene · climb', '바깥쪽으로 · 사다리 내려가기': 'Toward the camera · climb down',
   '달리기': 'Run', '기어가기 · 웅크리기 · 숨기': 'Crawl · crouch · hide', '점프 · 사다리 잡기': 'Jump · take a ladder',
-  '상호작용 (잡기, 살펴보기)': 'Interact (take, examine)', '나침반 (과거 ↔ 현재)': 'Compass (past ↔ present)', '라디오 켜기 · 끄기': 'Radio on · off',
+  '상호작용 (잡기, 살펴보기)': 'Interact (take, examine)', '나침반 (과거 ↔ 현재)': 'Compass (past ↔ present)', '라디오 켜기 · 끄기': 'Radio on · off', '가방 열기 · 닫기 (배낭을 주운 뒤)': 'Bag open · close (once found)',
+  '가방 열기': 'Open the bag', '배낭 줍기': 'Pick up the backpack', '가방': 'Bag', '배낭': 'Backpack', '전체': 'All', '도구': 'Tools',
+  '사용': 'Use', '닫기': 'Close', '꺼내 들기': 'Take out', '켜기': 'Turn on', '끄기': 'Turn off', '비어 있음': 'Empty',
+  '좌클릭 · 고르기   우클릭 · 사용': 'Left click · select   Right click · use',
   '일시정지 · 메뉴': 'Pause · menu', '이동': 'Move', '숨기 · 기어가기': 'Hide · crawl', '점프': 'Jump',
   '살펴보기 · 잡기': 'Examine · take', '나침반': 'Compass', '메뉴': 'Menu', '도전과제 달성': 'Achievement', '달성': 'Unlocked',
   // places
@@ -3548,7 +3725,7 @@ function renderKeyGuide() {
   cap(SET.keys.up, arrows, 'u');
   [['left', 'l'], ['down', 'd'], ['right', 'r']].forEach(([a, cls]) => cap(SET.keys[a], arrows, cls));
   [['run', '달리기'], ['crouch', '숨기 · 기어가기'], ['jump', '점프'], ['interact', '살펴보기 · 잡기'], ['compass', '나침반'],
-   ['radio', '라디오']].forEach(([a, label]) => {
+   ['radio', '라디오'], ...(S && S.bagGot ? [['bag', '가방']] : [])].forEach(([a, label]) => {
     const k = row(label);
     cap(SET.keys[a], k);
     if (a === 'interact' || a === 'compass') el2('span', 'cap', T(a === 'interact' ? '좌클릭' : '우클릭'), k);
@@ -3623,7 +3800,7 @@ function toast(head, text) {
 // ---------------------------------------------------------------------------
 const SAVE_FLAGS = ['compassGot', 'revealedBridge', 'sawCampPast', 'edgeSeen', 'fragments', 'fragmentTaken', 'inTunnelOnce',
   'signalEvent', 'learnedRadio', 'listDone', 'seenCar', 'bandageTaken', 'caught', 'streetCaught', 'sawHider', 'heapTried',
-  'wallRead', 'sawWallPast', 'posterTaken', 'saheeDone', 'fieldStuck', 'sawQueue'];
+  'wallRead', 'sawWallPast', 'posterTaken', 'saheeDone', 'fieldStuck', 'sawQueue', 'bagGot', 'bagOpened'];
 const MAX_SAVES = 8;
 function placeName(level, x) {
   if (level === 'near') return x > 54 ? '구간 1 · 무너진 다리' : '구간 1 · 캠프';
@@ -3650,6 +3827,7 @@ function loadGame(sv) {
     camX: sv.x, camY: LEVELS[sv.level].y + 1.2, camD: 9, checkpoint: { level: sv.level, x: sv.x } });
   if (S.saheeDone) S.saheeT = 999;
   fragment.visible = fragLight.visible = !S.fragmentTaken;
+  backpack.visible = backpackLight.visible = !S.bagGot;
   bandage.visible = bandageLight.visible = S.seenCar && !S.bandageTaken;
   poster.visible = posterLight.visible = !S.posterTaken;
   $('tally').textContent = T('기억 조각') + ' ' + S.fragments + ' / 3';
@@ -3748,7 +3926,7 @@ function renderPanel() {
     el2('div', 'group', T('조작키'), body);
     const names = { left: '왼쪽으로', right: '오른쪽으로', up: '안쪽으로 · 사다리 오르기', down: '바깥쪽으로 · 사다리 내려가기', run: '달리기',
       crouch: '기어가기 · 웅크리기 · 숨기', jump: '점프 · 사다리 잡기', interact: '상호작용 (잡기, 살펴보기)', compass: '나침반 (과거 ↔ 현재)',
-      radio: '라디오 켜기 · 끄기' };
+      radio: '라디오 켜기 · 끄기', bag: '가방 열기 · 닫기 (배낭을 주운 뒤)' };
     ACTIONS.forEach(a => {
       const row = el2('div', 'row', undefined, body);
       el2('span', '', T(names[a]), row);
@@ -3832,7 +4010,7 @@ $('quitBack').addEventListener('click', toMainMenu);
 applyLanguage();
 applyBrightness();
 const saheePlaying = () => S.saheeT >= 0 && !S.saheeDone;
-const busy = () => S.anim || S.fade || S.docOpen || S.ended || S.grab || saheePlaying();
+const busy = () => S.anim || S.fade || S.docOpen || S.bagOpen || S.ended || S.grab || saheePlaying();
 
 function start(force = false, intro = false) {
   if (S.started || (!READY && !force)) return;                 // still loading: the title holds
@@ -4023,6 +4201,96 @@ function toggleRadio() {
   else { subQueue = subQueue.filter(l => l.kind !== 'radio'); }
 }
 
+// ---------------------------------------------------------------------------
+// The bag (E, once the backpack under the bridge is picked up): categories, a 4 × 4 grid, the chosen item large
+// ---------------------------------------------------------------------------
+const ICON = (() => {
+  const s = d => `<svg class="ic" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  return {
+    compass: s('<circle cx="32" cy="32" r="22"/><circle cx="32" cy="32" r="17" stroke-width="1.2"/><path d="M32 13l5 19-5 19-5-19z"/><path d="M32 13l5 19h-10z" fill="currentColor"/><path d="M32 6v4M32 54v4M6 32h4M54 32h4"/>'),
+    radio: s('<rect x="10" y="24" width="44" height="28" rx="3"/><path d="M18 24L12 8"/><circle cx="24" cy="38" r="8"/><circle cx="24" cy="38" r="2.5"/><path d="M38 32h10M38 38h10M38 44h10"/>'),
+    paper: s('<path d="M16 8h24l8 8v40H16z"/><path d="M40 8v8h8"/><path d="M22 24h20M22 30h20M22 36h13"/><circle cx="38" cy="47" r="5"/>'),
+    bandage: s('<path d="M10 42c8-14 20-20 34-18"/><path d="M14 48c8-12 18-17 32-15"/><path d="M44 24c6 1 9 5 8 9s-5 5-8 3"/><path d="M21 40l4 5M29 35l3 5" stroke-width="1.6"/><path d="M33 30c3 1 3 5 0 6-2-1-2-4 0-6z" fill="currentColor" stroke-width="1"/>'),
+    poster: s('<path d="M14 10h36l-3 14 4 10-5 8 3 12H14z"/><path d="M24 36c4 4 12 4 16 0"/><path d="M22 19h14" stroke-width="1.6"/>'),
+    all: s('<path d="M22 22c0-7 4-11 10-11s10 4 10 11"/><rect x="14" y="22" width="36" height="34" rx="6"/><path d="M22 38h20v11H22z"/><path d="M14 31h36"/>'),
+    tool: s('<path d="M41 10a10 10 0 0 0-9 14L12 44a4 4 0 0 0 6 6l20-20a10 10 0 0 0 14-9l-6 6-6-2-2-6z"/>'),
+    memory: s('<rect x="10" y="18" width="32" height="36" transform="rotate(-7 26 36)"/><rect x="22" y="10" width="32" height="36"/><path d="M27 38l7-9 6 6 4-4 6 7"/>'),
+  };
+})();
+const BAG_ITEMS = [
+  { cat: 'tool', icon: 'compass', name: '나침반', desc: '바늘이 북쪽이 아닌 곳을 가리킨다. 열면 이곳의 과거가 보인다.', has: () => S.compassGot,
+    label: () => S.compassOn ? '닫기' : '꺼내 들기', use: () => toggleCompass() },
+  { cat: 'tool', icon: 'radio', name: '휴대용 라디오', desc: '잡음 사이로 방송이 섞여 든다. 소리는 그것들을 부른다.', has: () => true,
+    label: () => S.radio ? '끄기' : '켜기', use: () => toggleRadio() },
+  { cat: 'memory', icon: 'paper', name: '참가 신청서', desc: '의료지원프로젝트 참가 신청서. 신청인 칸에 하진의 이름.', has: () => S.fragmentTaken, doc: 'docScreen' },
+  { cat: 'memory', icon: 'bandage', name: '피 묻은 붕대 조각', desc: '두 번 접어 묶은 매듭. 하진이 가르쳐 준 그대로.', has: () => S.bandageTaken, doc: 'bandageScreen' },
+  { cat: 'memory', icon: 'poster', name: '찢어진 포스터', desc: '영원히 사는 인간. 책임연구원 임사희.', has: () => S.posterTaken, doc: 'posterScreen' },
+];
+const BAG = { cat: 'all', sel: 0 };
+const bagList = () => BAG_ITEMS.filter(it => it.has() && (BAG.cat === 'all' || it.cat === BAG.cat));
+function renderBag() {
+  const list = bagList();
+  BAG.sel = Math.max(0, Math.min(BAG.sel, list.length - 1));
+  const cats = $('bagCats');
+  cats.innerHTML = '';
+  [['all', '전체'], ['tool', '도구'], ['memory', '기억 조각']].forEach(([c, label]) => {
+    const b = el2('button', 'bag-cat' + (BAG.cat === c ? ' on' : ''), undefined, cats);
+    b.type = 'button'; b.innerHTML = ICON[c]; b.title = T(label); b.setAttribute('aria-label', T(label));
+    b.addEventListener('click', () => { BAG.cat = c; BAG.sel = 0; renderBag(); });
+  });
+  const grid = $('bagGrid');
+  grid.innerHTML = '';
+  for (let i = 0; i < 16; i++) {
+    const it = list[i];
+    const el = el2('div', 'bag-slot' + (it ? ' full' : '') + (it && i === BAG.sel ? ' on' : ''), undefined, grid);
+    if (!it) continue;
+    el.innerHTML = ICON[it.icon];
+    el.title = T(it.name);
+    el.addEventListener('mousedown', e => { e.stopPropagation(); BAG.sel = i; renderBag(); if (e.button === 2) bagUse(); });
+    el.addEventListener('dblclick', bagUse);
+  }
+  const it = list[BAG.sel];
+  $('bagName').textContent = it ? T(it.name) : T('비어 있음');
+  $('bagDesc').textContent = it ? T(it.desc) : '';
+  $('bagBig').innerHTML = it ? ICON[it.icon] : '';
+  const use = $('bagUseBtn');
+  use.style.visibility = it ? '' : 'hidden';
+  use.textContent = it ? T(it.doc ? '살펴보기' : it.label()) : '';
+  $('bagKeyCap').textContent = K('bag');
+  $('bagTip').textContent = T('좌클릭 · 고르기   우클릭 · 사용');
+}
+function openBag() {
+  if (!S.bagGot || S.bagOpen || busy() || S.intro || !S.started || menuOpen()) return;
+  S.bagOpen = true; S.bagOpened = true; S.bagHint = 0;
+  for (const k in keys) keys[k] = false;
+  renderBag();
+  $('bagScreen').classList.remove('fade');
+  blip(300, 0.18, 0.12, 1);
+}
+function closeBagNow() { if (S) S.bagOpen = false; $('bagScreen').classList.add('fade'); }
+function closeBag() { if (!S.bagOpen) return; closeBagNow(); blip(220, 0.12, 0.1, 1); }
+function bagUse() {
+  const it = bagList()[BAG.sel];
+  if (!it) return;
+  closeBagNow();
+  if (it.doc) { S.docFromBag = true; openDoc(it.doc); }
+  else it.use();
+}
+function bagKey(e, code) {
+  const is = (a, arrow) => code === SET.keys[a] || e.code === arrow;
+  const n = bagList().length, move = d => { if (n) { BAG.sel = Math.max(0, Math.min(n - 1, BAG.sel + d)); renderBag(); } };
+  if (e.code === 'Escape' || code === SET.keys.bag) closeBag();
+  else if (is('left', 'ArrowLeft')) move(-1);
+  else if (is('right', 'ArrowRight')) move(1);
+  else if (is('up', 'ArrowUp')) move(-4);
+  else if (is('down', 'ArrowDown')) move(4);
+  else if (code === SET.keys.interact || code === SET.keys.jump || e.code === 'Enter') bagUse();
+}
+$('bagUseBtn').addEventListener('click', bagUse);
+$('bagCloseBtn').addEventListener('click', closeBag);
+$('bagScreen').addEventListener('mousedown', e => { if (e.target.id === 'bagScreen') closeBag(); });
+$('bagScreen').addEventListener('contextmenu', e => e.preventDefault());
+
 function showTally() {
   const t = $('tally'); t.textContent = T('기억 조각') + ' ' + S.fragments + ' / 3'; t.classList.add('on');
   setTimeout(() => t.classList.remove('on'), 4200);
@@ -4036,6 +4304,7 @@ function closeDoc() {
   const id = S.docOpen;
   S.docOpen = '';
   $(id).classList.add('fade');
+  if (S.docFromBag) { S.docFromBag = false; openBag(); return; }
   if (id === 'docScreen') {
     say('하진', '치료해 준다고 했지. 그 어떤 병이든.', 3.6);
     say('하진', '…그래서 넌 어디로 데려간 거야.', 3.4);
@@ -4158,13 +4427,21 @@ function groundHere(x, z) {
   return g;
 }
 
+const nearBag = () => Math.abs(S.x - BAG_X) < 1.3 && S.z < BAG_Z + 2.2 && S.z > BAG_Z - 1.2;
 function interact() {
   if (S.docOpen) { closeDoc(); return; }
   if (busy()) return;
   // (going down into the subway and back up to the street: X / click)
   if (S.level === 'far' && Math.abs(S.x - ENTRY_X) < ENTRY_R) { enterTunnel(); return; }
   if (S.level === 'tunnel' && S.x > TUNNEL_EXIT - 2.5) { exitTunnel(); return; }
-  if (S.level === 'river' && !S.fragmentTaken && Math.abs(S.x - FRAGMENT_X) < 1.6) {
+  if (S.level === 'river' && !S.bagGot && nearBag()) {
+    S.bagGot = true; S.bagHint = 9;
+    backpack.visible = backpackLight.visible = false;
+    blip(240, 0.25, 0.2, 1); blip(420, 0.12, 0.1);
+    say('하진', '…누가 두고 간 가방이야.', 2.6);
+    say('하진', '아직 쓸 만해.', 2.2);
+    renderKeyGuide();
+  } else if (S.level === 'river' && !S.fragmentTaken && Math.abs(S.x - FRAGMENT_X) < 1.6) {
     S.fragmentTaken = true; S.fragments++;
     fragment.visible = false; fragLight.visible = false;
     showTally();
@@ -4197,11 +4474,12 @@ window.addEventListener('keydown', e => {
   const bound = ACTIONS.some(a => SET.keys[a] === code);
   if (bound || e.code === 'Space') e.preventDefault();
   // crouching holds Ctrl by default, so Ctrl + a game key mustn't reload, find, select all, save or bookmark
-  if (e.ctrlKey && (bound || /^Key[ASDFRCZXWP]$/.test(e.code))) e.preventDefault();
+  if (e.ctrlKey && (bound || /^Key[ASDFRCZXWPE]$/.test(e.code))) e.preventDefault();
   // Ctrl + W: the browser may still close the tab, so crawling never also walks inward (and the tab asks first)
   if (e.ctrlKey && code === SET.keys.up) return;
   if (S.ended) return;
   if (S.intro) { e.preventDefault(); if (!e.repeat && /^(Escape|Enter|Space)$/.test(e.code)) endIntro(); return; }   // the opening: only skipping
+  if (S.bagOpen) { e.preventDefault(); if (!e.repeat) bagKey(e, code); return; }                  // the bag: its own keys
   if (e.code === 'Escape') { e.preventDefault(); if (S.docOpen) interact(); else setPaused(true); return; }
   keys[code] = true;
   if (e.repeat) return;
@@ -4209,6 +4487,7 @@ window.addEventListener('keydown', e => {
   if (code === SET.keys.compass) toggleCompass();
   if (code === SET.keys.interact) interact();
   if (code === SET.keys.jump) act();
+  if (code === SET.keys.bag) openBag();
 });
 window.addEventListener('keyup', e => { keys[normKey(e.code)] = false; });
 // left click: grab / examine. Where the pointer sits in the frame steers the look (see the camera)
@@ -4323,7 +4602,7 @@ function update(dt) {
     if (k >= 1) { S.level = A.level; S.anim = null; S.y = LEVELS[S.level].y; }
   } else {
     // Little Nightmares-style: ←/→ along the path, ↑/↓ into and out of the scene, all in one stick-like vector
-    const still = S.intro || S.docOpen || S.fade || S.grab || saheePlaying();
+    const still = S.intro || S.docOpen || S.bagOpen || S.fade || S.grab || saheePlaying();
     let ix = still ? 0 : (isRight() ? 1 : 0) - (isLeft() ? 1 : 0);
     let iz = still ? 0 : (isDown() ? 1 : 0) - (isUp() ? 1 : 0);
     S.duckStuck = false;
@@ -4585,6 +4864,11 @@ function update(dt) {
     hint('ladderLocked', K('compass'), '내려갈 길은 과거에서 찾는다', true);          // the near ladder: once the past has shown the way
   } else if (S.ladder) {
     hint('ladderOn', K('up') + '·' + K('down'), '오르기 · 내려가기');
+  } else if (S.level === 'river' && !S.bagGot && nearBag()) {
+    hint('bagTake', K('interact'), '배낭 줍기');
+  } else if (S.bagHint > 0 && !S.bagOpened) {
+    S.bagHint -= dt;
+    hint('bagNew', K('bag'), '가방 열기', true);
   } else if (S.level === 'river' && !S.fragmentTaken && Math.abs(S.x - FRAGMENT_X) < 1.6) {
     hint('frag', K('interact'), '살펴보기');
   } else if (S.level === 'far' && Math.abs(S.x - ENTRY_X) < ENTRY_R) {
@@ -5123,7 +5407,7 @@ if (location.search.includes('edit')) toggleEditor(true);
 
 // ?debug: 개발용 훅 (상태 확인, 프레임 수동 진행, 카메라 확대)
 if (location.search.includes('debug')) {
-  window.__dawn = { giantBoom, BOOM, INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
+  window.__dawn = { giantBoom, BOOM, INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, openBag, BAG, SHACK, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
 }
 })();
 </script>
