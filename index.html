@@ -70,8 +70,8 @@ body { font-family: var(--sans); }
 
 .title { text-align: center; display: grid; gap: 1.1em; justify-items: center; padding: 0 16px; }
 /* logo height is a share of the 2.39:1 frame: frame height = min(100vh, 41.8vw) */
-.logo { display: block; height: min(32vh, 13.4vw); width: auto; margin-bottom: .4em; filter: drop-shadow(0 2px 18px rgba(0,0,0,.8)); }
-.logo.small { height: min(22vh, 9.2vw); }
+.logo { display: block; height: min(40vh, 16vw); width: auto; margin-bottom: .4em; filter: drop-shadow(0 2px 18px rgba(0,0,0,.8)); }
+.logo.small { height: min(28vh, 11.5vw); }
 .title .en { font-family: var(--serif); letter-spacing: .6em; padding-left: .6em; font-size: clamp(10px, 1.2vw, 16px); color: var(--bone); }
 /* under the logo: a thin spinning ring while the game loads, then (in the same spot) the prompt to start */
 .boot { display: grid; place-items: center; min-height: 2.4em; }
@@ -97,7 +97,7 @@ body { font-family: var(--sans); }
   letter-spacing: .2em; padding: .28em 1.4em; cursor: pointer; position: relative; transition: color .25s ease;
 }
 /* with the menu under it, the title logo is drawn smaller so the whole list fits in the 2.39:1 frame */
-#titleScreen .logo { height: min(19vh, 8vw); margin-bottom: min(5vh, 2.1vw); }   /* room between the title and the menu */
+#titleScreen .logo { height: min(27vh, 11vw); margin-bottom: min(5vh, 2.1vw); }   /* room between the title and the menu */
 #titleScreen .title { gap: .6em; }
 .menu button:hover, .menu button:focus-visible { color: var(--bone); outline: none; }
 .title .note { margin: 0; min-height: 1.4em; color: var(--bone); font-size: clamp(10px, 1vw, 13px); letter-spacing: .06em; }
