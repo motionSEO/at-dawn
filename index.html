@@ -567,19 +567,27 @@ const post = new THREE.ShaderMaterial({
       a = a * uExposure / (1.0 + a * (uExposure - 1.0));                 // lifts the shadows, highlights stay put
       vec3 pres = a * mix(0.66, 1.0, vig) + (rand(px + fract(uTime) * 91.0) - 0.5) * 0.045;
 
-      // past: high-key monochrome rebuilt as copperplate hatching
+      // past: high-key monochrome, smooth ink-wash tones with a fine, faint hatching laid over them. Depth sorts
+      // the planes: what's beyond the focus is washed back toward the paper (lighter and flatter the further it
+      // is), what's at or before it keeps its full darks, so Hajin reads as a solid dark shape against a pale
+      // world. (PAST_* below: how far the background lifts, how strong the hatching is)
       vec3 b = uR > 0.001 ? dof(tB, dB, vUv) : vec3(0.0);
       float lum = smoothstep(0.04, 0.92, dot(b, vec3(0.299, 0.587, 0.114)));
+      float zB = viewZ(texture2D(dB, vUv).r);
+      float far = smoothstep(uFocus * 1.15, uFocus * 3.5, zB);
+      float near = 1.0 - smoothstep(uFocus * 0.8, uFocus * 1.15, zB);
+      lum = mix(lum, 0.72 + 0.26 * lum, far * 0.85);                     // the background: pale and flat
+      lum = mix(lum, lum * lum * 0.9, near * 0.55);                       // the subject: deeper, firmer darks
       float d = 1.0 - lum;
-      float f1 = abs(sin(dot(px, vec2(0.62, 0.78)) / (1.9 * s)));
-      float ink1 = (1.0 - smoothstep(d * 0.9 - 0.07, d * 0.9 + 0.07, f1)) * step(0.1, d);
-      float f2 = abs(sin(dot(px, vec2(-0.85, 0.52)) / (1.9 * s)));
-      float t2 = (d - 0.5) * 1.5;
-      float ink2 = (1.0 - smoothstep(t2 - 0.07, t2 + 0.07, f2)) * step(0.5, d);
-      float ink = max(ink1, ink2);
-      vec3 paper = vec3(0.93, 0.925, 0.91) - rand(floor(px / (1.6 * s))) * 0.045;
-      vec3 pastCol = mix(paper, vec3(0.07), ink * 0.88);
-      pastCol = mix(pastCol, paper * lum, 0.22) * mix(0.82, 1.0, vig);
+      vec3 paper = vec3(0.93, 0.925, 0.91) - rand(floor(px / (1.6 * s))) * 0.03;
+      vec3 tone = mix(paper, vec3(0.06), pow(d, 1.15));
+      float f1 = abs(sin(dot(px, vec2(0.62, 0.78)) / (1.25 * s)));
+      float ink1 = (1.0 - smoothstep(d * 0.9 - 0.12, d * 0.9 + 0.12, f1)) * step(0.15, d);
+      float f2 = abs(sin(dot(px, vec2(-0.85, 0.52)) / (1.25 * s)));
+      float t2 = (d - 0.55) * 1.5;
+      float ink2 = (1.0 - smoothstep(t2 - 0.12, t2 + 0.12, f2)) * step(0.55, d);
+      float hatch = max(ink1, ink2) * mix(0.28, 0.1, far);
+      vec3 pastCol = mix(tone, tone * 0.45, hatch) * mix(0.82, 1.0, vig);
 
       // the compass stops time: the whole frame drains to grey on the first heartbeat,
       // and the past (hatched paper) takes over on the second
@@ -3053,7 +3061,7 @@ function clasp(r, w) {
     aimBone(el, hand, T, w);
   });
   // the hands turned in to each other, the fingers reaching across between them: laced
-  r.fing = r.fing || ['Left', 'Right'].map(n => r.group.getObjectByName('mixamorig' + n + 'HandMiddle1'));
+  r.fing = r.fing || ['Left', 'Right'].map(n => r.group.getObjectByName('mixamorig' + n + 'HandIndex1'));
   if (!r.fing[0] || !r.fing[1]) return;
   const LH = b.LeftHand.getWorldPosition(new THREE.Vector3()), RH = b.RightHand.getWorldPosition(new THREE.Vector3());
   const c = LH.clone().add(RH).multiplyScalar(0.5).addScaledVector(fwd, LAP.fingers).add(new THREE.Vector3(0, -0.03, 0));
@@ -3857,9 +3865,61 @@ function gasp() {
   breath(1.5, 0.6, 1200, 650, 0.12);
 }
 // one footstep of something huge: a deep thud with a long tail, a crack of the radio, the camp shaking
+// The footfall itself: the ground taking a blow too big to hear as one sound. A sub-bass drop (55 → 22 Hz) with a
+// soft overdrive so its weight comes through small speakers too, a dull low thud of earth, then a long rolling
+// tail that swells and ebbs in slow waves like the ground ringing, a little grit and gravel settling, all in a
+// deep, long space. (BOOM: level, length of the tail in seconds)
+const BOOM = { level: 1.9, tail: 6.5 };
+function giantBoom(k) {
+  if (!audio.ready) return;
+  const { ctx, master } = audio, t = ctx.currentTime, v = BOOM.level * (0.35 + 0.65 * Math.min(1.2, k));
+  if (!audio.boomVerb) {
+    const n = ctx.sampleRate * 6, ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 4); }
+    const cv = ctx.createConvolver(); cv.buffer = ir;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 900;
+    const g = ctx.createGain(); g.gain.value = 0.7;
+    cv.connect(lp).connect(g).connect(master);
+    audio.boomVerb = cv;
+  }
+  const bus = ctx.createGain(); bus.gain.value = 1;
+  const comp = ctx.createDynamicsCompressor();          // loud, but held under clipping
+  comp.threshold.value = -10; comp.ratio.value = 6; comp.attack.value = 0.005; comp.release.value = 0.4;
+  bus.connect(comp).connect(master); bus.connect(audio.boomVerb);
+  const env = (g, at, peak, attack, decay) => {
+    g.gain.setValueAtTime(0.0001, t + at);
+    g.gain.exponentialRampToValueAtTime(peak, t + at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + at + attack + decay);
+  };
+  const end = t + BOOM.tail + 1;
+  // 1. the sub drop, driven a little so it has harmonics a laptop can play
+  const sub = ctx.createOscillator(); sub.type = 'sine';
+  sub.frequency.setValueAtTime(58, t); sub.frequency.exponentialRampToValueAtTime(22, t + 2.4);
+  const shp = ctx.createWaveShaper(), curve = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; curve[i] = Math.tanh(x * 2.6) / Math.tanh(2.6); }
+  shp.curve = curve;
+  const sg = ctx.createGain(); env(sg, 0, 0.9 * v, 0.015, 2.6);
+  sub.connect(shp).connect(sg).connect(bus); sub.start(t); sub.stop(end);
+  // 2. the thud: low noise, a short heavy burst
+  const thud = audio.noise(), tl = ctx.createBiquadFilter(); tl.type = 'lowpass'; tl.frequency.setValueAtTime(260, t);
+  tl.frequency.exponentialRampToValueAtTime(70, t + 0.6);
+  const tg = ctx.createGain(); env(tg, 0, 1.1 * v, 0.01, 0.9);
+  thud.connect(tl).connect(tg).connect(bus); thud.stop(end);
+  // 3. the ground ringing on: very low noise, pulsing in slow waves that spread out and fade
+  const roll = audio.noise(), rl = ctx.createBiquadFilter(); rl.type = 'lowpass'; rl.frequency.value = 95; rl.Q.value = 1.2;
+  const rg = ctx.createGain(); env(rg, 0.05, 0.9 * v, 0.25, BOOM.tail);
+  const wave = ctx.createGain(); wave.gain.value = 0.6;
+  const lfo = ctx.createOscillator(); lfo.frequency.setValueAtTime(3.2, t); lfo.frequency.exponentialRampToValueAtTime(0.9, t + BOOM.tail);
+  const ld = ctx.createGain(); ld.gain.value = 0.4; lfo.connect(ld).connect(wave.gain); lfo.start(t); lfo.stop(end);
+  roll.connect(rl).connect(rg).connect(wave).connect(bus); roll.stop(end);
+  // 4. grit: dust and gravel shaken loose, a moment after
+  const grit = audio.noise(), gb = ctx.createBiquadFilter(); gb.type = 'bandpass'; gb.frequency.value = 1800; gb.Q.value = 0.6;
+  const gg = ctx.createGain(); env(gg, 0.12, 0.05 * v, 0.2, 1.6);
+  grit.connect(gb).connect(gg).connect(bus); grit.stop(end);
+  setTimeout(() => bus.disconnect(), (BOOM.tail + 1.5) * 1000);
+}
 function giantStep(k) {
-  blip(42, 1.4, 0.45 + 0.5 * k, 0.8);
-  blip(75, 0.6, 0.25 + 0.35 * k, 1);
+  giantBoom(k);
   if (S.radio) blip(2600, 0.25 + 0.3 * k, 0.12 + 0.2 * k, 0.8);
   S.quake = Math.max(S.quake, 0.06 + 0.5 * k);
   S.intro.hit = 1;
@@ -5017,7 +5077,7 @@ if (location.search.includes('edit')) toggleEditor(true);
 
 // ?debug: 개발용 훅 (상태 확인, 프레임 수동 진행, 카메라 확대)
 if (location.search.includes('debug')) {
-  window.__dawn = { INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
+  window.__dawn = { giantBoom, BOOM, INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
 }
 })();
 </script>
