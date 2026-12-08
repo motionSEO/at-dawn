@@ -2858,7 +2858,15 @@ function poseMix(r, kind, dt, dir) {
   r.actions.walk.time = u * r.actions.walk.getClip().duration;
   r.actions.run.time = u * r.actions.run.getClip().duration;
   r.actions.crawl.time = ((S.crawl || 0) / MIX.crawl % 1) * r.actions.crawl.getClip().duration;
+  // asleep in the dream: the seated clip is pinned to one frame, so he doesn't stir at all
+  if (dreaming()) { if (r.dreamT === undefined) r.dreamT = r.actions.sit.time; r.actions.sit.time = r.dreamT; }
+  else r.dreamT = undefined;
+  // the head and spine get turned by hand below; put back what the clip gave them, since a clip held on one
+  // frame doesn't rewrite them and the turns would pile up frame after frame
+  if (r.pre) { r.b.Head.quaternion.copy(r.pre[0]); r.b.Spine.quaternion.copy(r.pre[1]); }
   r.mixer.update(dt);
+  r.pre = r.pre || [new THREE.Quaternion(), new THREE.Quaternion()];
+  r.pre[0].copy(r.b.Head.quaternion); r.pre[1].copy(r.b.Spine.quaternion);
   r.group.updateMatrixWorld(true);
   if (J > 0 && S.hop.lift === 0) {
     // before take-off and after landing the clip holds his feet a little off the ground: bring them down onto it
@@ -3568,7 +3576,7 @@ const INTRO = {
 const INTRO_SHOTS = [
   { t0: 0, t1: 8.6, from: [5.4, 0.62, 2.7], to: [4.9, 0.7, 2.25], look: [4.25, 0.36, 0.85], look2: [3.6, 0.5, 0.6] },     // the radio
   { t0: 8.6, t1: 15.6, from: [4.3, 0.55, 3.6], to: [3.85, 0.62, 3.1], look: [1.4, 0.95, 0.2], look2: [1.35, 0.92, 0.2] },   // low, past the fire
-  { t0: 15.6, t1: 22.2, from: [2.5, 1.18, 2.7], to: [2.05, 1.12, 1.85], look: [1.3, 1.02, 0.2], look2: [1.28, 1.0, 0.2] },  // in on his face
+  { t0: 15.6, t1: 22.2, from: [2.95, 1.02, 2.45], to: [2.55, 0.98, 1.95], look: [1.25, 0.96, 0.2], look2: [1.25, 0.93, 0.2] },  // in on his face, from the front
   { t0: 22.2, t1: 99, from: [2.15, 1.14, 2.0], to: [2.3, 1.18, 2.3], look: [1.28, 1.06, 0.2], look2: [1.3, 1.04, 0.2] },     // awake
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3();
@@ -3633,10 +3641,12 @@ function updateIntro(dt) {
   if (t >= INTRO.end) endIntro();
 }
 // how far his head hangs (radians, + is down): dozing, then snapping up on the gasp and settling
+// before he wakes it's a dream: shown in the past's black-and-white
+const dreaming = () => !!(S.intro && !S.intro.woke);
 function introHead() {
   const I = S.intro;
   if (!I) return 0;
-  if (I.t < INTRO.wake) return 0.62 + Math.sin(I.t * 1.1) * 0.04 + I.hit * 0.08;
+  if (I.t < INTRO.wake) return 0.62;                       // asleep: head hung, not a stir
   const u = I.t - INTRO.wake;
   return -0.22 * Math.exp(-u * 1.4) * Math.cos(u * 2.2) + 0.08 * (1 - Math.exp(-u * 0.8));
 }
@@ -4418,7 +4428,7 @@ function update(dt) {
     const lo = L.min - 4 + halfW, hi = L.max + 4 - halfW;
     tx = lo < hi ? Math.max(lo, Math.min(hi, tx)) : (L.min + L.max) / 2;
   }
-  frame.classList.toggle('inpast', S.reveal > 0.7);
+  frame.classList.toggle('inpast', S.reveal > 0.7 || dreaming());
   if (cut) { S.camX = tx; S.camY = ty; S.camVX = S.camVY = 0; }
   spring('camX', 'camVX', tx, 2.4);
   spring('camY', 'camVY', ty, 2.2);
@@ -4448,7 +4458,7 @@ function update(dt) {
   worldP.skyMesh.position.x = worldQ.skyMesh.position.x = S.camX;
   worldP.skyMesh.position.y = worldQ.skyMesh.position.y = Math.max(S.camY, 0) - 4;
 
-  post.uniforms.uR.value = Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
+  post.uniforms.uR.value = dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
   post.uniforms.uPulse.value = S.pulse;
 }
 
