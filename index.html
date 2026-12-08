@@ -97,7 +97,7 @@ body { font-family: var(--sans); }
   letter-spacing: .2em; padding: .28em 1.4em; cursor: pointer; position: relative; transition: color .25s ease;
 }
 /* with the menu under it, the title logo is drawn smaller so the whole list fits in the 2.39:1 frame */
-#titleScreen .logo { height: min(27vh, 11vw); margin-bottom: min(5vh, 2.1vw); }   /* room between the title and the menu */
+#titleScreen .logo { height: min(36vh, 14.5vw); margin-bottom: min(5vh, 2.1vw); }   /* room between the title and the menu */
 #titleScreen .title { gap: .6em; }
 /* the title sits on the left, everything flush left; the scene shows through on the right (fire, lower right) */
 #titleScreen { justify-content: flex-start; padding-left: 9%;
@@ -2948,15 +2948,17 @@ function poseMix(r, kind, dt, dir) {
   r.actions.walk.time = u * r.actions.walk.getClip().duration;
   r.actions.run.time = u * r.actions.run.getClip().duration;
   r.actions.crawl.time = ((S.crawl || 0) / MIX.crawl % 1) * r.actions.crawl.getClip().duration;
-  // asleep in the dream: the seated clip is pinned to one frame, so he doesn't stir at all
-  if (dreaming()) { if (r.dreamT === undefined) r.dreamT = r.actions.sit.time; r.actions.sit.time = r.dreamT; }
+  // asleep (the title, and the dream): the seated clip is pinned to one frame, so he doesn't stir at all
+  if (dreaming() || !S.started) { if (r.dreamT === undefined) r.dreamT = r.actions.sit.time; r.actions.sit.time = r.dreamT; }
   else r.dreamT = undefined;
   // the head and spine get turned by hand below; put back what the clip gave them, since a clip held on one
   // frame doesn't rewrite them and the turns would pile up frame after frame
-  if (r.pre) { r.b.Head.quaternion.copy(r.pre[0]); r.b.Spine.quaternion.copy(r.pre[1]); }
+  // (the arms too: asleep they're bent by hand into his lap)
+  const held = ['Head', 'Spine', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightArm', 'RightForeArm', 'RightHand'];
+  if (r.pre) held.forEach((n, i) => r.b[n].quaternion.copy(r.pre[i]));
   r.mixer.update(dt);
-  r.pre = r.pre || [new THREE.Quaternion(), new THREE.Quaternion()];
-  r.pre[0].copy(r.b.Head.quaternion); r.pre[1].copy(r.b.Spine.quaternion);
+  r.pre = r.pre || held.map(() => new THREE.Quaternion());
+  held.forEach((n, i) => r.pre[i].copy(r.b[n].quaternion));
   r.group.updateMatrixWorld(true);
   if (J > 0 && S.hop.lift === 0) {
     // before take-off and after landing the clip holds his feet a little off the ground: bring them down onto it
@@ -2983,12 +2985,80 @@ function poseMix(r, kind, dt, dir) {
     turnBone(r.b.Head, _ax, 0.38);
     r.compasses[side === 'Right' ? 0 : 1].visible = true;
   }
-  const hb = kind === 'sit' ? (S.started ? introHead() : 0.62) : 0;   // (on the title: asleep)            // the opening: dozing over, then jolting awake
+  // the opening: dozing over, then jolting awake (on the title: asleep)
+  const hb = kind === 'sit' ? (S.started ? introHead() : 0.62) : 0;
   if (hb) {
     _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
     turnBone(r.b.Head, _ax, hb);
     turnBone(r.b.Spine, _ax, hb * 0.3);
   }
+  const lap = kind === 'sit' ? lapWeight() : 0;
+  if (lap > 0) clasp(r, lap);
+}
+// Asleep on the stool his forearms hang down between his knees, fingers laced: each arm is bent by a two-bone
+// reach so the hands meet just below the knees. On the title and through the dream it's full; when he wakes it
+// lets go over a second. (LAP: where the hands meet, below/ahead of the knees; how far out the elbows go)
+const LAP = { down: -0.14, ahead: -0.12, apart: 0.04, elbow: 0.9, lean: 0.5, fingers: 0.03 };
+function lapWeight() {
+  if (!S.started) return 1;
+  const I = S.intro;
+  if (!I) return 0;
+  if (!I.woke) return 1;
+  const u = Math.max(0, 1 - (I.t - INTRO.wake) / 1.0);
+  return u * u * (3 - 2 * u);
+}
+const _ka = new THREE.Vector3(), _kb = new THREE.Vector3(), _kc = new THREE.Vector3(), _kt = new THREE.Vector3(),
+  _ke = new THREE.Vector3(), _kp = new THREE.Vector3(), _kq = new THREE.Quaternion(), _kq0 = new THREE.Quaternion();
+// turn `bone` (by a world rotation) so that `child` lies along the way to `target`; `w` of the way
+function aimBone(bone, child, target, w) {
+  bone.getWorldPosition(_ka);
+  child.getWorldPosition(_kb).sub(_ka).normalize();
+  _kc.copy(target).sub(_ka).normalize();
+  _kq.setFromUnitVectors(_kb, _kc);
+  _kq0.identity().slerp(_kq, w);
+  bone.parent.getWorldQuaternion(_pq);
+  bone.getWorldQuaternion(_wq);
+  bone.quaternion.copy(_pq.invert().multiply(_kq0.multiply(_wq)));
+  bone.updateMatrixWorld(true);
+}
+function clasp(r, w) {
+  const b = r.b;
+  // folded forward over his knees
+  _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
+  turnBone(b.Spine, _ax, LAP.lean * w);
+  // between the knees, a little below them
+  b.LeftLeg.getWorldPosition(_kt);
+  b.RightLeg.getWorldPosition(_ke);
+  const mid = _kt.add(_ke).multiplyScalar(0.5);
+  const fwd = _kp.set(0, 0, 1).applyQuaternion(r.group.quaternion);
+  mid.y -= LAP.down;
+  mid.addScaledVector(fwd, LAP.ahead);
+  const across = new THREE.Vector3(1, 0, 0).applyQuaternion(r.group.quaternion);
+  ['Left', 'Right'].forEach(side => {
+    const sh = b[side + 'Arm'], el = b[side + 'ForeArm'], hand = b[side + 'Hand'];
+    const s0 = sh.getWorldPosition(new THREE.Vector3()), e0 = el.getWorldPosition(new THREE.Vector3()), h0 = hand.getWorldPosition(new THREE.Vector3());
+    const a = s0.distanceTo(e0), c = e0.distanceTo(h0);
+    // this hand's spot: just to its own side of the middle
+    const out = new THREE.Vector3().copy(across).multiplyScalar(Math.sign(across.dot(_ke.copy(s0).sub(mid))) || 1);
+    const T = new THREE.Vector3().copy(mid).addScaledVector(out, LAP.apart);
+    const toT = new THREE.Vector3().copy(T).sub(s0);
+    const d = Math.min(toT.length(), (a + c) * 0.999);
+    toT.normalize();
+    // elbow: where the two bones meet, pushed outward (and a touch forward) off the shoulder-hand line
+    const x = (a * a - c * c + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
+    const pole = new THREE.Vector3().copy(out).multiplyScalar(LAP.elbow).addScaledVector(fwd, 1 - LAP.elbow);
+    pole.addScaledVector(toT, -pole.dot(toT)).normalize();
+    const E = new THREE.Vector3().copy(s0).addScaledVector(toT, x).addScaledVector(pole, h);
+    aimBone(sh, el, E, w);
+    aimBone(el, hand, T, w);
+  });
+  // the hands turned in to each other, the fingers reaching across between them: laced
+  r.fing = r.fing || ['Left', 'Right'].map(n => r.group.getObjectByName('mixamorig' + n + 'HandMiddle1'));
+  if (!r.fing[0] || !r.fing[1]) return;
+  const LH = b.LeftHand.getWorldPosition(new THREE.Vector3()), RH = b.RightHand.getWorldPosition(new THREE.Vector3());
+  const c = LH.clone().add(RH).multiplyScalar(0.5).addScaledVector(fwd, LAP.fingers).add(new THREE.Vector3(0, -0.03, 0));
+  aimBone(b.LeftHand, r.fing[0], c.clone().addScaledVector(across, Math.sign(across.dot(RH.clone().sub(LH))) * 0.06), w);
+  aimBone(b.RightHand, r.fing[1], c.clone().addScaledVector(across, Math.sign(across.dot(LH.clone().sub(RH))) * 0.06), w);
 }
 
 let rigs = null, mixRigs = null;
@@ -3117,6 +3187,74 @@ function audioInit() {
   });
 
   Object.assign(audio, { ready: true, ctx, master, staticGain, fireGain, rumbleGain, droneGain, noise });
+}
+// The opening's score, made here rather than from a file: wind over a wide empty field (noise through slowly
+// wandering band filters, in gusts, spread left and right, a thin whistle over it) and under it a deep, slow
+// swell: a low D with its fifth and octave, a dark minor pad that opens and closes, all in a long reverb.
+// Quiet, wide, heavy. musicStart() fades it in; musicStop(s) fades it out over s seconds and lets it go.
+// (MUSIC: overall level, the wind's and the low end's share, fade-in seconds)
+const MUSIC = { level: 0.55, wind: 0.5, low: 0.9, pad: 0.22, fadeIn: 7 };
+function musicStart() {
+  if (!audio.ready || audio.music) return;
+  const { ctx, master } = audio, t = ctx.currentTime;
+  const out = ctx.createGain(); out.gain.setValueAtTime(0.0001, t);
+  out.gain.exponentialRampToValueAtTime(MUSIC.level, t + MUSIC.fadeIn);
+  out.connect(master);
+  // a long, dark hall: decaying noise as the impulse
+  const verb = ctx.createConvolver(), n = ctx.sampleRate * 5, ir = ctx.createBuffer(2, n, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 3.2); }
+  verb.buffer = ir;
+  const wet = ctx.createGain(); wet.gain.value = 0.55; verb.connect(wet).connect(out);
+  const nodes = [];
+  const lfo = (rate, depth, param, phase = 0) => {      // a slow wobble added onto a parameter
+    const o = ctx.createOscillator(); o.frequency.value = rate;
+    const g = ctx.createGain(); g.gain.value = depth;
+    o.connect(g).connect(param); o.start(t + phase); nodes.push(o); return o;
+  };
+  const pan = v => { const p = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (p.pan) p.pan.value = v; return p; };
+  // wind: three bands, each with its own gusts
+  [[380, 0.7, -0.6, 0.071, 0.9], [820, 0.9, 0.55, 0.053, 0.6], [2600, 7, 0.1, 0.037, 0.09]].forEach(([f, q, side, rate, vol], i) => {
+    const src = audio.noise(); nodes.push(src);
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q;
+    lfo(rate * 1.7, f * 0.45, bp.frequency, i * 3);
+    const g = ctx.createGain(); g.gain.value = vol * MUSIC.wind * 0.6;
+    lfo(rate, vol * MUSIC.wind * 0.5, g.gain, i * 5);
+    src.connect(bp).connect(g).connect(pan(side));
+    g.connect(out); g.connect(verb);
+  });
+  // the low end: D1, A1, D2, slightly detuned pairs beating slowly, swelling in and out
+  const low = ctx.createGain(); low.gain.value = MUSIC.low * 0.32;
+  lfo(0.045, MUSIC.low * 0.14, low.gain);
+  const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 160;
+  low.connect(lp); lp.connect(out); lp.connect(verb);
+  [[36.71, 1], [36.95, 0.8], [55.0, 0.55], [55.2, 0.4], [73.42, 0.3]].forEach(([f, v]) => {
+    const o = ctx.createOscillator(); o.type = 'sine'; o.frequency.value = f;
+    const g = ctx.createGain(); g.gain.value = v * 0.5;
+    o.connect(g).connect(low); o.start(t); nodes.push(o);
+  });
+  // the pad: D minor, low and dark, its filter breathing open and shut over half a minute
+  const pad = ctx.createGain(); pad.gain.value = MUSIC.pad * 0.12;
+  const plp = ctx.createBiquadFilter(); plp.type = 'lowpass'; plp.frequency.value = 340; plp.Q.value = 0.6;
+  lfo(0.033, 200, plp.frequency, 2);
+  pad.connect(plp); plp.connect(verb); plp.connect(out);
+  [146.83, 174.61, 220.0, 293.66].forEach((f, i) => {
+    [-6, 6].forEach(cents => {
+      const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = cents + (i - 1.5) * 2;
+      o.connect(pad); o.start(t); nodes.push(o);
+    });
+  });
+  audio.music = { out, nodes };
+}
+function musicStop(fade = 6) {
+  const m = audio.music;
+  if (!m) return;
+  audio.music = null;
+  const t = audio.ctx.currentTime;
+  m.out.gain.cancelScheduledValues(t);
+  m.out.gain.setValueAtTime(Math.max(0.0001, m.out.gain.value), t);
+  m.out.gain.exponentialRampToValueAtTime(0.0001, t + fade);
+  m.nodes.forEach(n => { try { n.stop(t + fade + 0.1); } catch (e) {} });
+  setTimeout(() => m.out.disconnect(), (fade + 0.5) * 1000);
 }
 function blip(freq = 900, dur = 0.12, vol = 0.18, q = 3) {
   if (!audio.ready) return;
@@ -3674,6 +3812,7 @@ const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vect
 const INTRO_RACK = { from: 5.2, to: 7.6, at: [1.25, 0.95, 0.2] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
+  musicStart();
   S.radio = true; S.radioLine = 0; S.radioTimer = INTRO.open;
   $('veil').style.opacity = '1';
   $('veil').style.background = '#000';
@@ -3681,6 +3820,7 @@ function beginIntro() {
 function endIntro() {
   if (!S.intro) return;
   S.intro = null;
+  musicStop(10);                                            // the score thins out into the camp's own sounds
   $('veil').style.opacity = '0';
   S.quake = 0;
   S.heardLines = Math.max(S.heardLines, 5);                // straight to "→ stand up"
@@ -4860,7 +5000,7 @@ if (location.search.includes('edit')) toggleEditor(true);
 
 // ?debug: 개발용 훅 (상태 확인, 프레임 수동 진행, 카메라 확대)
 if (location.search.includes('debug')) {
-  window.__dawn = { TITLE, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
+  window.__dawn = { TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
 }
 })();
 </script>
