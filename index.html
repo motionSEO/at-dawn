@@ -3521,16 +3521,49 @@ function musicStart() {
   });
   audio.music = { out, nodes };
 }
+// The recorded score (assets/): the title's track loops behind the main menu; the opening's starts with the
+// cinematic and carries on under the whole game, turned down (MUSIC_MIX.game). Plain <audio> elements, so they
+// keep playing when the game's own sounds are suspended (back on the title); faded by hand, scaled by the volume
+// setting. (The procedural score above, musicStart, is no longer played; kept for reference.)
+const TRACKS = { title: 'assets/music_title.mp3', opening: 'assets/music_opening.mp3' };
+const MUSIC_MIX = { title: 0.85, intro: 0.85, game: 0.22, fade: 3 };
+const tracks = {};
+function track(name) {
+  if (!tracks[name]) {
+    const el = new Audio(TRACKS[name]);
+    el.loop = true; el.preload = 'auto'; el.volume = 0;
+    tracks[name] = { el, v: 0, to: 0, rate: 1 };
+  }
+  return tracks[name];
+}
+function trackVolume(tr) { tr.el.volume = Math.max(0, Math.min(1, tr.v * SET.volume)); }
+// fade a track to level over fade seconds (0 pauses it at the end); restart: from the top
+function trackTo(name, level, fade = MUSIC_MIX.fade, restart = false) {
+  const tr = track(name);
+  tr.to = level; tr.rate = Math.abs(level - tr.v) / Math.max(0.05, fade);
+  if (level > 0) {
+    if (restart) { try { tr.el.currentTime = 0; } catch (e) {} }
+    if (tr.el.paused) { const pr = tr.el.play(); if (pr) pr.catch(() => {}); }
+  }
+  if (!trackTo.timer) trackTo.timer = setInterval(() => {
+    let busy = false;
+    Object.values(tracks).forEach(t => {
+      if (t.v !== t.to) { const d = t.rate * 0.05; t.v = t.v < t.to ? Math.min(t.to, t.v + d) : Math.max(t.to, t.v - d); busy = true; }
+      trackVolume(t);
+      if (t.v === 0 && t.to === 0 && !t.el.paused) t.el.pause();
+    });
+    if (!busy) { clearInterval(trackTo.timer); trackTo.timer = 0; }
+  }, 50);
+}
+const titleTrackOn = () => tracks.title && !tracks.title.el.paused && tracks.title.to > 0;
 // on the title the score plays too, but a browser lets a page make sound only after the player has clicked or
 // pressed something: try at once, and failing that start it on the first click or key
 function titleMusic() {
   if (S.started) return;
   audioInit();
-  if (!audio.ready) return;
-  applySound();
-  const go = () => { if (!S.started || S.intro) musicStart(); };
-  if (audio.ctx.state === 'running') go();
-  else audio.ctx.resume().then(() => { if (audio.ctx.state === 'running') go(); }).catch(() => {});
+  if (audio.ready) applySound();
+  trackTo('opening', 0, 1.5);
+  trackTo('title', MUSIC_MIX.title, 4);
 }
 function musicStop(fade = 6) {
   const m = audio.music;
@@ -3727,7 +3760,7 @@ function keyName(code) {
   return code.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Numpad/, 'Num ');
 }
 const K = a => a === 'interact' ? T('좌클릭') : a === 'compass' ? T('우클릭') : keyName(SET.keys[a]);              // the key bound to an action, for the hints
-function applySound() { if (audio.ready) audio.master.gain.value = 0.7 * SET.volume; }
+function applySound() { if (audio.ready) audio.master.gain.value = 0.7 * SET.volume; Object.values(tracks).forEach(trackVolume); }
 function applyBrightness() { post.uniforms.uExposure.value = Math.max(0.6, 1.7 * SET.brightness); }
 
 // ---------------------------------------------------------------------------
@@ -3927,6 +3960,7 @@ function toMainMenu() {
   $('titleScreen').classList.remove('fade');
   $('editToggle').hidden = true;
   if (audio.ctx) audio.ctx.suspend();
+  titleMusic();
   focusFirst('mainMenu');
 }
 function openPanel(kind, from) {
@@ -4083,7 +4117,7 @@ function start(force = false, intro = false) {
   S.started = true;
   audioInit();
   applySound();
-  if (intro) beginIntro(); else { showKeyGuide(); musicStop(6); }
+  if (intro) beginIntro(); else { showKeyGuide(); trackTo('title', 0, 3); trackTo('opening', MUSIC_MIX.game, 4, true); }
   $('tally').textContent = T('기억 조각') + ' ' + S.fragments + ' / 3';
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('titleScreen').classList.add('fade');
@@ -4115,7 +4149,8 @@ const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vect
 const INTRO_RACK = { from: 5.2, to: 7.6, at: [1.25, 0.95, 0.2] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
-  musicStart();                                             // (already playing from the title, it just carries on)
+  trackTo('title', 0, 2.5);                                 // the title's track gives way to the opening's, from its top
+  trackTo('opening', MUSIC_MIX.intro, 2.5, true);
   S.radio = true; S.radioLine = 0; S.radioTimer = INTRO.open;
   $('veil').style.opacity = '1';
   $('veil').style.background = '#000';
@@ -4123,7 +4158,7 @@ function beginIntro() {
 function endIntro() {
   if (!S.intro) return;
   S.intro = null;
-  musicStop(10);                                            // the score thins out into the camp's own sounds
+  trackTo('opening', MUSIC_MIX.game, 8);                    // the score sinks under the camp's own sounds and stays
   $('veil').style.opacity = '0';
   S.quake = 0;
   S.heardLines = Math.max(S.heardLines, 5);                // straight to "→ stand up"
@@ -5241,7 +5276,7 @@ function draw() {
 requestAnimationFrame(frameLoop);
 titleMusic();
 ['pointerdown', 'keydown', 'touchstart'].forEach(e => window.addEventListener(e, () => {
-  if (audio.ready && audio.ctx.state === 'running' && (audio.music || S.started)) return;
+  if (S.started || titleTrackOn() && !tracks.title.el.paused) return;
   titleMusic();
 }, { capture: true }));
 
@@ -5470,7 +5505,7 @@ if (location.search.includes('edit')) toggleEditor(true);
 
 // ?debug: 개발용 훅 (상태 확인, 프레임 수동 진행, 카메라 확대)
 if (location.search.includes('debug')) {
-  window.__dawn = { giantBoom, BOOM, INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, openBag, BAG, SHACK, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
+  window.__dawn = { giantBoom, BOOM, INTRO_SHOTS, post, TITLE, LAP, MUSIC, audio, musicStart, musicStop, tracks, trackTo, MUSIC_MIX, titleBack, get S() { return S; }, camera, draw, present, propSlots, goTo, get rigs() { return rigs; }, get mixRigs() { return mixRigs; }, keys, openBag, BAG, SHACK, zoom(z) { camZ = z; }, step(n, dt = 1 / 60) { for (let i = 0; i < n; i++) update(dt); draw(); } };
 }
 })();
 </script>
