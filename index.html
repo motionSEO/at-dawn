@@ -117,6 +117,10 @@ body { font-family: var(--sans); }
   font-family: var(--serif);                       /* the same face as the title menu, all through the windows it opens */
 }
 #quitScreen { font-family: var(--serif); }
+/* the opening's memory flashes: the picture dark and torn sideways, static over it */
+#frame.memflash canvas { filter: brightness(.3) contrast(1.7); transform: translateX(var(--tear, 0)); }
+.memstatic { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2; mix-blend-mode: screen;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 1.4 -.35'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23n)'/%3E%3C/svg%3E"); }
 .panel h2 { margin: 0 0 .9em; font-family: var(--serif); font-weight: 400; letter-spacing: .2em; color: var(--bone); font-size: 1.35em; }
 .panel-body { overflow-y: auto; display: grid; gap: .45em; padding-right: .4em; }
 .panel-foot { margin-top: 1.1em; display: flex; justify-content: flex-end; }
@@ -502,7 +506,7 @@ const FRAGMENT_X = 79;
 // of them flickering, a weak bulb over the container house's door, a work lamp at the far ladder's foot.
 // pole: a street-lamp model stands there (its head 0.73 m out from the pole, toward +x when ry is π);
 // base: brightness; flick: how often a stutter starts (per second); dead: the share of time a stutter keeps it dark
-const NIGHT = { levels: ['near', 'river', 'far'], fill: 0.5 };
+const NIGHT = { levels: ['near', 'river', 'far'], fill: 0.62 };
 const NIGHT_LAMPS = [
   { pole: true, x: 19, y: 0, z: -3.2, s: 0.95, ry: Math.PI, base: 2.2, flick: 0.03, dead: 0.3 },
   { pole: true, x: 34, y: 0, z: -3.4, s: 0.9, ry: 0, base: 2.0, flick: 0.45, dead: 0.65 },
@@ -2369,7 +2373,7 @@ present.add(fireLight);
 // the camp at night: the world around is let down almost to black, the fire alone lights Hajin and the ground near
 // it, and a cold light from high behind the ruins catches only the tops and edges of what stands back there, so the
 // background reads as dark silhouettes in layers. (CAMP: how dark the world gets, the fog it sinks into, the rim)
-const CAMP = { env: 0.16, fog: 0x0b1017, fogAdd: 0.012, exposure: 0.7, rim: 0.32, fire: 2.1, reach: 6, x0: 11, x1: 24 };
+const CAMP = { env: 0.2, fog: 0x0b1017, fogAdd: 0.012, exposure: 0.8, rim: 0.32, fire: 2.1, reach: 6, x0: 11, x1: 24 };
 const campRim = new THREE.DirectionalLight(0x9db8dc, 0);
 campRim.position.set(-6, 1.5, -34);                 // level and behind: catches the back edges, not the ground
 present.add(campRim);
@@ -3334,7 +3338,7 @@ function poseMix(r, kind, dt, dir) {
 const LAP = { shrug: 0.1, down: -0.14, ahead: -0.12, apart: 0.028, elbow: 0.9, lean: 0.42, fingers: 0.03, curl: [0.9, 0.8, 0.5], head: 0.36 };
 // In the opening his arms just hang: forearms slack, hands dropped loose between his knees, below them, apart and
 // not laced. (HANG: same fields as LAP; drop: how far the fingers point down from the wrist)
-const HANG = { shrug: 0.1, down: 0.2, ahead: 0.04, apart: 0.075, elbow: 0.15, lean: 0.34, drop: 0.1 };
+const HANG = { shrug: 0.1, down: 0.2, ahead: 0.04, apart: 0.075, elbow: 0.15, lean: 0.2, drop: 0.1 };
 function lapWeight() {
   if (!S.started) return 1;
   const I = S.intro;
@@ -3723,7 +3727,11 @@ function updateSubs(dt) {
 
 const hintEl = $('hint'), hintKey = $('hintKey'), hintText = $('hintText');
 let hintId = '';
+// the on-screen key prompts (the list on the left at the start, the prompt at the lower right) are switched off;
+// only the opening's "Esc 건너뛰기" still shows. Set to true to bring them back.
+const KEY_HINTS = false;
 function hint(id, key, text, blink) {
+  if (!KEY_HINTS && id !== 'skip') id = '';
   if (id === hintId) return;
   hintId = id;
   if (!id) { hintEl.classList.remove('on', 'blink'); return; }
@@ -3938,7 +3946,7 @@ function renderKeyGuide() {
   });
   cap('Escape', row('메뉴')).textContent = 'Esc';
 }
-function showKeyGuide() { renderKeyGuide(); S.guideT = 0; $('keyGuide').classList.add('on'); }
+function showKeyGuide() { if (!KEY_HINTS) return; renderKeyGuide(); S.guideT = 0; $('keyGuide').classList.add('on'); }
 function updateKeyGuide(dt) {
   const g = $('keyGuide');
   if (!g.classList.contains('on')) return;
@@ -4253,7 +4261,7 @@ const INTRO = {
 // (his front is never shown: the seated pose doesn't hold up from the front, so every shot is the radio, or him
 // from behind / behind and to the side, his back against the fire)
 const INTRO_SHOTS = [
-  { t0: 0, t1: 8.6, from: [3.55, 0.5, 2.0], to: [3.72, 0.48, 1.74], look: [4.3, 0.35, 0.9], look2: [4.25, 0.36, 0.88] },     // the radio, close; he's behind the camera
+  { t0: 0, t1: 8.6, from: [3.15, 0.09, 2.4], to: [3.34, 0.09, 2.12], look: [4.3, 0.36, 0.9], look2: [4.28, 0.38, 0.88] },   // the radio from low on the ground, looking up at it; he's behind the camera
   { t0: 8.6, t1: 15.6, from: [-1.9, 1.25, 2.4], to: [-1.4, 1.15, 2.0], look: [1.6, 0.8, 0.35], look2: [1.8, 0.78, 0.4] },  // wide, from behind: his back against the fire
   { t0: 15.6, t1: 22.2, from: [0.15, 0.95, 1.25], to: [0.32, 0.9, 1.0], look: [1.3, 0.75, 0.25], look2: [1.35, 0.72, 0.25] }, // closer, behind and to his right: bowed shoulders, the fire past them
   { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
@@ -4271,6 +4279,7 @@ function beginIntro() {
 }
 function endIntro() {
   if (!S.intro) return;
+  frame.classList.remove('memflash'); memStatic.style.opacity = '0';
   S.intro = null;
   if (introFov0 !== undefined) { camera.fov = introFov0; camera.updateProjectionMatrix(); }
   trackTo('opening', MUSIC_MIX.game, 8);                    // the score sinks under the camp's own sounds and stays
@@ -4384,8 +4393,53 @@ function giantBoom(k) {
   grit.connect(gb).connect(gg).connect(bus); grit.stop(end);
   setTimeout(() => bus.disconnect(), (BOOM.tail + 1.5) * 1000);
 }
+// With each of the giant's steps in the dream, a memory cuts in: a crackle of static and, for a blink, somewhere
+// else in the past (the bridge still whole, the train, the street standing, the giant far off), dark and torn,
+// then back. (MEMORY: which places, in order; how long it lasts)
+const MEMORY = { ids: ['bridge_deck', 'train_car', 'street_facades', 'field_giant', 'bridge_deck'], dur: 0.26 };   // (how dark: #frame.memflash in the CSS)
+let memShots = null;
+function memoryShots() {
+  if (memShots) return memShots;
+  memShots = MEMORY.ids.map(id => {
+    const M = MODULES[id]; if (!M) return null;
+    // framed like play with the compass open: from the side, at the walkway, the past world behind
+    const g = M.groups.past || M.groups.present, L = LEVELS[M.level];
+    const x = g.position.x, y = L ? L.y : g.position.y;
+    return { pos: [x + 1.5, y + 3.2, 13], look: [x, y + 2.2, -2] };
+  }).filter(Boolean);
+  return memShots;
+}
+const memStatic = (() => { const d = document.createElement('div'); d.className = 'memstatic'; frame.appendChild(d); return d; })();
+function staticBurst(dur) {
+  if (!audio.ready) return;
+  const { ctx, master } = audio, t = ctx.currentTime;
+  const n = audio.noise(), hp = ctx.createBiquadFilter(); hp.type = 'bandpass'; hp.frequency.value = 2400; hp.Q.value = 0.6;
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t);
+  for (let i = 0, at = 0; at < dur; i++, at += 0.025 + Math.random() * 0.03) g.gain.setValueAtTime((0.15 + Math.random() * 0.35) * (i % 3 === 2 ? 0.2 : 1), t + at);   // stuttering
+  g.gain.setValueAtTime(0, t + dur);
+  n.connect(hp).connect(g).connect(master); n.stop(t + dur + 0.05);
+}
+function memoryFlash() {
+  const I = S.intro, shots = memoryShots();
+  if (!I || !shots.length) return;
+  I.flash = { t: 0, i: (I.flashN = (I.flashN || 0) + 1) - 1 };
+  staticBurst(MEMORY.dur + 0.06);
+}
+function updateMemoryFlash(dt) {
+  const I = S.intro, F = I && I.flash;
+  if (!F) { frame.classList.remove('memflash'); memStatic.style.opacity = '0'; return; }
+  F.t += dt;
+  const u = F.t / MEMORY.dur;
+  if (u >= 1) { I.flash = null; frame.classList.remove('memflash'); memStatic.style.opacity = '0'; return; }
+  F.show = u > 0.18 && u < 0.82 && Math.random() > 0.12;          // static first and last, the picture between, dropping out
+  frame.classList.toggle('memflash', F.show);
+  memStatic.style.opacity = String(F.show ? 0.28 + Math.random() * 0.2 : 0.75);
+  memStatic.style.backgroundPosition = `${(Math.random() * 300) | 0}px ${(Math.random() * 300) | 0}px`;
+  frame.style.setProperty('--tear', `${((Math.random() - 0.5) * 24) | 0}px`);
+}
 function giantStep(k) {
   giantBoom(k);
+  if (S.intro && !S.intro.woke && k < 1) memoryFlash();
   if (S.radio) blip(2600, 0.25 + 0.3 * k, 0.12 + 0.2 * k, 0.8);
   S.quake = Math.max(S.quake, 0.06 + 0.5 * k);
   S.intro.hit = 1;
@@ -4395,6 +4449,7 @@ function updateIntro(dt) {
   I.t += dt;
   const t = I.t;
   I.hit *= Math.exp(-dt * 3);
+  updateMemoryFlash(dt);
   while (I.step < INTRO.steps.length && t >= INTRO.steps[I.step]) giantStep(I.step++ / (INTRO.steps.length - 1) * 0.75);
   if (I.step === INTRO.steps.length && t >= INTRO.last) { I.step++; giantStep(1.15); S.radio = false; subQueue = []; }
   if (!I.sucked && t >= SUCK.from && t < INTRO.wake) {
@@ -4450,6 +4505,14 @@ function introCamera(shake) {
   const k = Math.max(0, Math.min(1, (t - INTRO.blend) / (INTRO.end - INTRO.blend))), b = k * k * (3 - 2 * k);
   _iP.lerp(camera.position, b);
   _iL.lerp(_iG.set(S.camX, S.camY, S.camLZ), b);
+  const F = S.intro.flash;
+  if (F && F.show) {                                               // the memory: cut to it for a blink
+    const m = memoryShots()[F.i % memoryShots().length];
+    camera.position.set(m.pos[0] + (Math.random() - 0.5) * 0.3, m.pos[1] + (Math.random() - 0.5) * 0.3, m.pos[2]);
+    _iL.set(...m.look); S.introFocus.copy(_iL);
+    camera.lookAt(_iL);
+    return;
+  }
   const s = shake * (1 - b);
   camera.position.set(_iP.x + (Math.random() - 0.5) * s, _iP.y + (Math.random() - 0.5) * s, _iP.z + (Math.random() - 0.5) * s * 0.5);
   camera.lookAt(_iL);
