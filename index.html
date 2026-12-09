@@ -3610,6 +3610,7 @@ let subTimer = 0, subQueue = [];
 const STORY_SUBS = false;
 function say(who, text, dur = 3.6, kind = '') {
   if (kind !== 'radio' && !STORY_SUBS) return;
+  if (S && S.intro) return;                        // the opening cinematic plays without subtitles
   subQueue.push({ who, text, dur, kind });
 }
 function updateSubs(dt) {
