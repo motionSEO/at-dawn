@@ -117,7 +117,6 @@ body { font-family: var(--sans); }
   font-family: var(--serif);                       /* the same face as the title menu, all through the windows it opens */
 }
 #quitScreen { font-family: var(--serif); }
-#frame.dreamface canvas { filter: grayscale(1) brightness(1.15) contrast(1.15); }
 /* the opening's memory flashes: the picture dark and torn sideways, static over it */
 #frame.memflash canvas { filter: brightness(.3) contrast(1.7); transform: translateX(var(--tear, 0)); }
 .memstatic { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2; mix-blend-mode: screen;
@@ -3445,7 +3444,8 @@ function clasp(r, w) {
   });
 }
 
-let rigs = null, mixRigs = null;
+let rigs = null, mixRigs = null, hajinPastMat = null;
+const DREAM_FACE_GREY = 0.22;                   // how light the faceless figure is in the dream's face close-up
 if (THREE.GLTFLoader) {
   const gl = new THREE.GLTFLoader();
   // glTF JSON + jpg textures (converted from the .glb files; artifacts don't serve .glb)
@@ -3458,7 +3458,7 @@ if (THREE.GLTFLoader) {
     if (!THREE.FBXLoader) { loaded('rigs'); return; }
     // the glTF's own materials, exactly as the hand-built rig wears them
     const presentMat = src => { const m = src.clone(); m.emissiveIntensity = 0.25; m.skinning = true; return m; };
-    const pastMat = new THREE.MeshLambertMaterial({ color: 0x3a3936, skinning: true });
+    const pastMat = hajinPastMat = new THREE.MeshLambertMaterial({ color: 0x3a3936, skinning: true });
     const hb = new THREE.Box3().setFromObject(g.scene), height = hb.max.y - hb.min.y;
     Promise.all(['idle', 'walk', 'run', 'crawl', 'sit', 'jump', 'ladder'].map(k => fbxFrom('assets/hajin_' + k + '.fbx.json'))).then(([idle, walk, run, crawl, sit, jump, ladder]) => {
       reskin(idle, g.scene);
@@ -4264,7 +4264,7 @@ const INTRO = {
 const INTRO_SHOTS = [
   { t0: 0, t1: 8.6, from: [5.5, 0.17, 1.95], to: [5.34, 0.17, 1.74], look: [4.4, 0.3, 0.79], look2: [4.4, 0.31, 0.79] },   // low, the radio sharp in the middle; past it, out of focus, his silhouette on the stool
   { t0: 8.6, t1: 15.6, from: [-1.9, 1.25, 2.4], to: [-1.4, 1.15, 2.0], look: [1.6, 0.8, 0.35], look2: [1.8, 0.78, 0.4] },  // wide, from behind: his back against the fire
-  { t0: 15.6, t1: 22.2, from: [1.78, 0.93, 0.42], to: [1.68, 0.95, 0.36], look: [1.18, 1.12, 0.21], look2: [1.18, 1.11, 0.21], shake: 0, face: true }, // his face, close, from a little below: still as the ground shakes
+  { t0: 15.6, t1: 22.2, from: [1.78, 0.93, 0.42], to: [1.68, 0.95, 0.36], look: [1.18, 1.12, 0.21], look2: [1.18, 1.11, 0.21], shake: 0, face: true }, // his head, close, from the front and a little below: the dream's faceless grey figure, still as the ground shakes
   { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
@@ -4433,9 +4433,9 @@ function updateMemoryFlash(dt) {
   F.t += dt;
   const u = F.t / MEMORY.dur;
   if (u >= 1) { I.flash = null; frame.classList.remove('memflash'); memStatic.style.opacity = '0'; return; }
-  F.show = u > 0.18 && u < 0.82 && Math.random() > 0.12;          // static first and last, the picture between, dropping out
-  frame.classList.toggle('memflash', F.show);
-  memStatic.style.opacity = String(F.show ? 0.28 + Math.random() * 0.2 : 0.75);
+  F.show = true;                                                  // the memory the whole time, static over it
+  frame.classList.add('memflash');
+  memStatic.style.opacity = String(0.25 + 0.2 * Math.sin(u * Math.PI));
   memStatic.style.backgroundPosition = `${(Math.random() * 300) | 0}px ${(Math.random() * 300) | 0}px`;
   frame.style.setProperty('--tear', `${((Math.random() - 0.5) * 24) | 0}px`);
 }
@@ -5440,10 +5440,11 @@ function update(dt) {
   post.uniforms.uAperture.value = S.intro ? 0.8 : lerp(0.6, 0.15, wideK);
   post.uniforms.uEdge.value = S.intro ? 0.55 : lerp(0.45, 0.12, wideK);
   post.uniforms.uNear.value = camera.near; post.uniforms.uFar.value = camera.far;
-  // (the face shot in the dream: the past's figure has no face, so it shows the present one, drained to grey)
-  const dreamFace = dreaming() && S.introShot && S.introShot.face && !(S.intro.flash && S.intro.flash.show);
-  frame.classList.toggle('dreamface', dreamFace);
-  post.uniforms.uR.value = dreamFace ? 0 : dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
+  // (the face shot in the dream: the past's faceless figure, lifted from near-black to a mannequin grey so its
+  // shape reads against the white)
+  const dreamFace = dreaming() && S.introShot && S.introShot.face;
+  if (hajinPastMat) hajinPastMat.emissive.setScalar(dreamFace ? DREAM_FACE_GREY : 0);
+  post.uniforms.uR.value = dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
   post.uniforms.uPulse.value = S.pulse;
 }
 
