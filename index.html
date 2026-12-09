@@ -117,6 +117,7 @@ body { font-family: var(--sans); }
   font-family: var(--serif);                       /* the same face as the title menu, all through the windows it opens */
 }
 #quitScreen { font-family: var(--serif); }
+#frame.dreamface canvas { filter: grayscale(1) brightness(1.15) contrast(1.15); }
 /* the opening's memory flashes: the picture dark and torn sideways, static over it */
 #frame.memflash canvas { filter: brightness(.3) contrast(1.7); transform: translateX(var(--tear, 0)); }
 .memstatic { position: absolute; inset: 0; pointer-events: none; opacity: 0; z-index: 2; mix-blend-mode: screen;
@@ -4258,12 +4259,12 @@ const INTRO = {
   blend: 25.4, end: 28.0,                                  // the shot hands over to the play camera between these
 };
 // shots: camera from→to, looking from→to, over [t0, t1)
-// (his front is never shown: the seated pose doesn't hold up from the front, so every shot is the radio (him a blur beyond it), or him
+// (his body is kept from the front: the radio (him a blur beyond it), his face alone close up, or him
 // from behind / behind and to the side, his back against the fire)
 const INTRO_SHOTS = [
   { t0: 0, t1: 8.6, from: [5.5, 0.17, 1.95], to: [5.34, 0.17, 1.74], look: [4.4, 0.3, 0.79], look2: [4.4, 0.31, 0.79] },   // low, the radio sharp in the middle; past it, out of focus, his silhouette on the stool
   { t0: 8.6, t1: 15.6, from: [-1.9, 1.25, 2.4], to: [-1.4, 1.15, 2.0], look: [1.6, 0.8, 0.35], look2: [1.8, 0.78, 0.4] },  // wide, from behind: his back against the fire
-  { t0: 15.6, t1: 22.2, from: [0.15, 0.95, 1.25], to: [0.32, 0.9, 1.0], look: [1.3, 0.75, 0.25], look2: [1.35, 0.72, 0.25] }, // closer, behind and to his right: bowed shoulders, the fire past them
+  { t0: 15.6, t1: 22.2, from: [1.78, 0.93, 0.42], to: [1.68, 0.95, 0.36], look: [1.18, 1.12, 0.21], look2: [1.18, 1.11, 0.21], shake: 0, face: true }, // his face, close, from a little below: still as the ground shakes
   { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
@@ -4485,6 +4486,7 @@ function introHead() {
 function introCamera(shake) {
   const t = S.intro.t;
   const sh = INTRO_SHOTS.find(s => t >= s.t0 && t < s.t1) || INTRO_SHOTS[INTRO_SHOTS.length - 1];
+  S.introShot = sh;
   const u = Math.min(1, (t - sh.t0) / Math.min(8, sh.t1 - sh.t0)), e = u * u * (3 - 2 * u);
   _iP.set(...sh.from).lerp(_iG.set(...sh.to), e);
   _iL.set(...sh.look).lerp(_iG.set(...sh.look2), e);
@@ -4514,7 +4516,7 @@ function introCamera(shake) {
     camera.lookAt(_iL);
     return;
   }
-  const s = shake * (1 - b);
+  const s = shake * (1 - b) * (sh.shake ?? 1);                   // a shot can hold still (shake: 0) while the ground shakes
   camera.position.set(_iP.x + (Math.random() - 0.5) * s, _iP.y + (Math.random() - 0.5) * s, _iP.z + (Math.random() - 0.5) * s * 0.5);
   camera.lookAt(_iL);
 }
@@ -5438,7 +5440,10 @@ function update(dt) {
   post.uniforms.uAperture.value = S.intro ? 0.8 : lerp(0.6, 0.15, wideK);
   post.uniforms.uEdge.value = S.intro ? 0.55 : lerp(0.45, 0.12, wideK);
   post.uniforms.uNear.value = camera.near; post.uniforms.uFar.value = camera.far;
-  post.uniforms.uR.value = dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
+  // (the face shot in the dream: the past's figure has no face, so it shows the present one, drained to grey)
+  const dreamFace = dreaming() && S.introShot && S.introShot.face && !(S.intro.flash && S.intro.flash.show);
+  frame.classList.toggle('dreamface', dreamFace);
+  post.uniforms.uR.value = dreamFace ? 0 : dreaming() ? 1 : Math.max(Math.min(1, S.reveal / 1.2), S.cine);   // in her close-up the past fills the frame
   post.uniforms.uPulse.value = S.pulse;
 }
 
