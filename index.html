@@ -3884,6 +3884,8 @@ const ACH = [
   { id: 'all', ko: ['모든 기억', '기억 조각 세 개를 모두 모은다'], en: ['Every Memory', 'Gather all three memories'], test: () => S.fragments >= 3 },
   { id: 'end', ko: ['여명 앞에서', '구간 4의 끝에 도달한다'], en: ['Before Dawn', 'Reach the end of part 4'], test: () => S.ended },
 ];
+// achievements are still earned and kept (see 메뉴 → 도전과제); the pop-up as one is earned is switched off
+const ACH_TOAST = false;
 const achGot = store.get('ach', {});
 let achTimer = 0;
 function checkAchievements(dt) {
@@ -3893,8 +3895,10 @@ function checkAchievements(dt) {
     if (achGot[a.id] || !a.test()) return;
     achGot[a.id] = Date.now();
     store.set('ach', achGot);
-    toast(T('도전과제 달성'), (SET.lang === 'en' ? a.en : a.ko)[0]);
-    blip(1600, 0.25, 0.1, 6);
+    if (ACH_TOAST) {
+      toast(T('도전과제 달성'), (SET.lang === 'en' ? a.en : a.ko)[0]);
+      blip(1600, 0.25, 0.1, 6);
+    }
   });
 }
 let toastT = 0;
