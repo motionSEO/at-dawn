@@ -3973,6 +3973,7 @@ function closeAllMenus() {
 }
 function toMainMenu() {
   closeAllMenus();
+  if (introFov0 !== undefined) { camera.fov = introFov0; camera.updateProjectionMatrix(); }
   hideKeyGuide();
   resetState();
   $('endScreen').classList.add('fade');
@@ -4156,16 +4157,17 @@ const INTRO = {
   blend: 25.4, end: 28.0,                                  // the shot hands over to the play camera between these
 };
 // shots: camera from→to, looking from→to, over [t0, t1)
+// (his front is never shown: the seated pose doesn't hold up from the front, so every shot is the radio, or him
+// from behind / behind and to the side, his back against the fire)
 const INTRO_SHOTS = [
-  { t0: 0, t1: 8.6, from: [5.4, 0.62, 2.7], to: [4.9, 0.7, 2.25], look: [4.25, 0.36, 0.85], look2: [3.6, 0.5, 0.6] },     // the radio
-  { t0: 8.6, t1: 15.6, from: [4.3, 0.55, 3.6], to: [3.85, 0.62, 3.1], look: [1.4, 0.95, 0.2], look2: [1.35, 0.92, 0.2] },   // low, past the fire
-  // (his face is never shown whole: no rig for expressions, so it stays bowed, cut off, turned away or out of focus)
-  { t0: 15.6, t1: 22.2, from: [2.45, 0.66, 1.35], to: [2.2, 0.62, 1.05], look: [1.32, 0.6, 0.22], look2: [1.32, 0.58, 0.22] },  // in on his laced hands; his bowed head above, out of frame
+  { t0: 0, t1: 8.6, from: [3.55, 0.5, 2.0], to: [3.72, 0.48, 1.74], look: [4.3, 0.35, 0.9], look2: [4.25, 0.36, 0.88] },     // the radio, close; he's behind the camera
+  { t0: 8.6, t1: 15.6, from: [-1.9, 1.25, 2.4], to: [-1.4, 1.15, 2.0], look: [1.6, 0.8, 0.35], look2: [1.8, 0.78, 0.4] },  // wide, from behind: his back against the fire
+  { t0: 15.6, t1: 22.2, from: [0.15, 0.95, 1.25], to: [0.32, 0.9, 1.0], look: [1.3, 0.75, 0.25], look2: [1.35, 0.72, 0.25] }, // closer, behind and to his right: bowed shoulders, the fire past them
   { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
-// the opening's rack focus: on the radio, then pulled back onto Hajin dozing behind it
-const INTRO_RACK = { from: 5.2, to: 7.6, at: [1.25, 0.95, 0.2] };
+// the opening's rack focus: off the radio, onto the fire beyond it
+const INTRO_RACK = { from: 5.2, to: 7.6, at: [FIRE_X, 0.45, FIRE.z] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
   trackTo('title', 0, 2.5);                                 // the title's track gives way to the opening's, from its top
@@ -4177,12 +4179,46 @@ function beginIntro() {
 function endIntro() {
   if (!S.intro) return;
   S.intro = null;
+  if (introFov0 !== undefined) { camera.fov = introFov0; camera.updateProjectionMatrix(); }
   trackTo('opening', MUSIC_MIX.game, 8);                    // the score sinks under the camp's own sounds and stays
   $('veil').style.opacity = '0';
   S.quake = 0;
   S.heardLines = Math.max(S.heardLines, 5);                // straight to "→ stand up"
   hint('', '', '');
   showKeyGuide();
+}
+// Waking out of the dream: from SUCK.from the picture is pulled in toward him (the camera rushing at his back while
+// the lens widens), and a sound is drawn in with it: noise sweeping up, a tone sliding up underneath, fluttering
+// from side to side faster and faster, louder and louder, cut dead the instant he wakes. The music sinks under it
+// and comes back on the gasp. Then the frame opens wide and settles (SUCK.pop), the space springing back out.
+// (SUCK: when it starts; push: share of the way to what the camera looks at; fov: degrees added at the peak;
+//  pop: degrees wider the instant he wakes; level: loudness at the peak)
+let introFov0;                                   // the camera's own field of view, put back after the opening
+const SUCK = { from: 21.3, push: 0.45, fov: 24, pop: 16, level: 0.6 };
+function suckIn(dur) {
+  if (!audio.ready || dur <= 0.05) return;
+  const { ctx, master } = audio, t = ctx.currentTime, end = t + dur;
+  const swell = (g, peak) => { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, end - 0.015); g.gain.linearRampToValueAtTime(0, end); };
+  const pan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+  const out = ctx.createGain(); out.gain.value = 1;
+  if (pan) { out.connect(pan).connect(master);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lg.gain.value = 0.7;
+    lfo.frequency.setValueAtTime(1.5, t); lfo.frequency.exponentialRampToValueAtTime(14, end);
+    lfo.connect(lg).connect(pan.pan); lfo.start(t); lfo.stop(end + 0.05);
+  } else out.connect(master);
+  // air rushing in: noise through a band sweeping up
+  const n = audio.noise(), bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+  bp.frequency.setValueAtTime(160, t); bp.frequency.exponentialRampToValueAtTime(4800, end);
+  const ng = ctx.createGain(); swell(ng, SUCK.level);
+  n.connect(bp).connect(ng).connect(out); n.stop(end + 0.05);
+  // underneath, a tone sliding up, a little detuned against itself
+  [0, 7].forEach(cents => {
+    const o = ctx.createOscillator(); o.type = 'sawtooth'; o.detune.value = cents;
+    o.frequency.setValueAtTime(55, t); o.frequency.exponentialRampToValueAtTime(440, end);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(200, t); lp.frequency.exponentialRampToValueAtTime(2400, end);
+    const og = ctx.createGain(); swell(og, SUCK.level * 0.18);
+    o.connect(lp).connect(og).connect(out); o.start(t); o.stop(end + 0.05);
+  });
 }
 // "헉": a sharp breath in (noise swept up through a vocal-ish band), then a shaky breath out
 function gasp() {
@@ -4268,9 +4304,15 @@ function updateIntro(dt) {
   I.hit *= Math.exp(-dt * 3);
   while (I.step < INTRO.steps.length && t >= INTRO.steps[I.step]) giantStep(I.step++ / (INTRO.steps.length - 1) * 0.75);
   if (I.step === INTRO.steps.length && t >= INTRO.last) { I.step++; giantStep(1.15); S.radio = false; subQueue = []; }
+  if (!I.sucked && t >= SUCK.from && t < INTRO.wake) {
+    I.sucked = true;
+    suckIn(INTRO.wake - t);
+    trackTo('opening', 0.12, INTRO.wake - t);
+  }
   if (!I.woke && t >= INTRO.wake) {
     I.woke = true;
     gasp();
+    trackTo('opening', MUSIC_MIX.intro, 1.6);
     S.beat = 0; S.quake = 0.25;                            // the heartbeat punch-in, as when the compass opens
     setTimeout(() => blip(55, 0.3, 0.5, 1), 120); setTimeout(() => blip(48, 0.4, 0.4, 1), 470);
   }
@@ -4303,6 +4345,14 @@ function introCamera(shake) {
     const r = Math.min(1, (t - INTRO_RACK.from) / (INTRO_RACK.to - INTRO_RACK.from));
     S.introFocus.lerp(_iG.set(...INTRO_RACK.at), r * r * (3 - 2 * r));
   }
+  // pulled in toward him just before he wakes; flung open wide the instant he does
+  if (introFov0 === undefined) introFov0 = camera.fov;
+  const pre = Math.max(0, Math.min(1, (t - SUCK.from) / (INTRO.last - SUCK.from)));
+  const pp = pre * pre * pre;
+  _iP.lerp(_iL, pp * SUCK.push);
+  const pop = t >= INTRO.wake ? Math.exp(-(t - INTRO.wake) * 3.2) : 0;
+  camera.fov = introFov0 + (t < INTRO.wake ? pp * SUCK.fov : 0) + pop * SUCK.pop;
+  camera.updateProjectionMatrix();
   // after he wakes, ease over to the play camera, which has been framing the camp underneath all along
   const k = Math.max(0, Math.min(1, (t - INTRO.blend) / (INTRO.end - INTRO.blend))), b = k * k * (3 - 2 * k);
   _iP.lerp(camera.position, b);
