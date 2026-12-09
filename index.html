@@ -4258,17 +4258,18 @@ const INTRO = {
   blend: 25.4, end: 28.0,                                  // the shot hands over to the play camera between these
 };
 // shots: camera from→to, looking from→to, over [t0, t1)
-// (his front is never shown: the seated pose doesn't hold up from the front, so every shot is the radio, or him
+// (his front is never shown: the seated pose doesn't hold up from the front, so every shot is the radio (him a blur beyond it), or him
 // from behind / behind and to the side, his back against the fire)
 const INTRO_SHOTS = [
-  { t0: 0, t1: 8.6, from: [3.15, 0.09, 2.4], to: [3.34, 0.09, 2.12], look: [4.3, 0.36, 0.9], look2: [4.28, 0.38, 0.88] },   // the radio from low on the ground, looking up at it; he's behind the camera
+  { t0: 0, t1: 8.6, from: [5.5, 0.17, 1.95], to: [5.34, 0.17, 1.74], look: [4.4, 0.3, 0.79], look2: [4.4, 0.31, 0.79] },   // low, the radio sharp in the middle; past it, out of focus, his silhouette on the stool
   { t0: 8.6, t1: 15.6, from: [-1.9, 1.25, 2.4], to: [-1.4, 1.15, 2.0], look: [1.6, 0.8, 0.35], look2: [1.8, 0.78, 0.4] },  // wide, from behind: his back against the fire
   { t0: 15.6, t1: 22.2, from: [0.15, 0.95, 1.25], to: [0.32, 0.9, 1.0], look: [1.3, 0.75, 0.25], look2: [1.35, 0.72, 0.25] }, // closer, behind and to his right: bowed shoulders, the fire past them
   { t0: 22.2, t1: 99, from: [0.05, 1.3, 1.05], to: [-0.1, 1.34, 1.2], look: [2.6, 0.75, 0.6], look2: [2.6, 0.72, 0.6] },     // awake: over his shoulder from behind, the fire sharp, his head a blur
 ];
 const _iP = new THREE.Vector3(), _iL = new THREE.Vector3(), _iG = new THREE.Vector3(), _fv = new THREE.Vector3();
-// the opening's rack focus: off the radio, onto the fire beyond it
-const INTRO_RACK = { from: 5.2, to: 7.6, at: [FIRE_X, 0.45, FIRE.z] };
+// the opening's rack focus is off: the radio stays sharp, he stays a blur behind it (set from/to inside the first
+// shot to pull focus to `at` again)
+const INTRO_RACK = { from: 99, to: 100, at: [FIRE_X, 0.45, FIRE.z] };
 function beginIntro() {
   S.intro = { t: 0, step: 0, hit: 0, woke: false };
   trackTo('title', 0, 2.5);                                 // the title's track gives way to the opening's, from its top
