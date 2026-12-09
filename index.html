@@ -3252,6 +3252,9 @@ function poseMix(r, kind, dt, dir) {
 // lets go over a second. (LAP: where the hands meet, below/ahead of the knees; how far out the elbows go)
 // shrug: how far the shoulders are let down (m) before the arms reach for the lap
 const LAP = { shrug: 0.1, down: -0.14, ahead: -0.12, apart: 0.028, elbow: 0.9, lean: 0.42, fingers: 0.03, curl: [0.9, 0.8, 0.5], head: 0.36 };
+// In the opening his arms just hang: forearms slack, hands dropped loose between his knees, below them, apart and
+// not laced. (HANG: same fields as LAP; drop: how far the fingers point down from the wrist)
+const HANG = { shrug: 0.1, down: 0.2, ahead: 0.04, apart: 0.075, elbow: 0.15, lean: 0.42, drop: 0.1 };
 function lapWeight() {
   if (!S.started) return 1;
   const I = S.intro;
@@ -3275,16 +3278,16 @@ function aimBone(bone, child, target, w) {
   bone.updateMatrixWorld(true);
 }
 function clasp(r, w) {
-  const b = r.b;
+  const b = r.b, hang = !!S.started, L = hang ? HANG : LAP;
   // folded forward over his knees
   _ax.set(1, 0, 0).applyQuaternion(r.group.quaternion);
-  turnBone(b.Spine, _ax, LAP.lean * w);
-  // shoulders let down, slack: each collarbone tipped so the top of the arm sits LAP.shrug lower
+  turnBone(b.Spine, _ax, L.lean * w);
+  // shoulders let down, slack: each collarbone tipped so the top of the arm sits L.shrug lower
   ['Left', 'Right'].forEach(side => {
     const cb = b[side + 'Shoulder'], arm = b[side + 'Arm'];
     if (!cb || !arm) return;
     const p = arm.getWorldPosition(new THREE.Vector3());
-    p.y -= LAP.shrug;
+    p.y -= L.shrug;
     aimBone(cb, arm, p, w);
   });
   // between the knees, a little below them
@@ -3292,8 +3295,8 @@ function clasp(r, w) {
   b.RightLeg.getWorldPosition(_ke);
   const mid = _kt.add(_ke).multiplyScalar(0.5);
   const fwd = _kp.set(0, 0, 1).applyQuaternion(r.group.quaternion);
-  mid.y -= LAP.down;
-  mid.addScaledVector(fwd, LAP.ahead);
+  mid.y -= L.down;
+  mid.addScaledVector(fwd, L.ahead);
   const across = new THREE.Vector3(1, 0, 0).applyQuaternion(r.group.quaternion);
   ['Left', 'Right'].forEach(side => {
     const sh = b[side + 'Arm'], el = b[side + 'ForeArm'], hand = b[side + 'Hand'];
@@ -3301,18 +3304,28 @@ function clasp(r, w) {
     const a = s0.distanceTo(e0), c = e0.distanceTo(h0);
     // this hand's spot: just to its own side of the middle
     const out = new THREE.Vector3().copy(across).multiplyScalar(Math.sign(across.dot(_ke.copy(s0).sub(mid))) || 1);
-    const T = new THREE.Vector3().copy(mid).addScaledVector(out, LAP.apart);
+    const T = new THREE.Vector3().copy(mid).addScaledVector(out, L.apart);
     const toT = new THREE.Vector3().copy(T).sub(s0);
     const d = Math.min(toT.length(), (a + c) * 0.999);
     toT.normalize();
     // elbow: where the two bones meet, pushed outward (and a touch forward) off the shoulder-hand line
     const x = (a * a - c * c + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
-    const pole = new THREE.Vector3().copy(out).multiplyScalar(LAP.elbow).addScaledVector(fwd, 1 - LAP.elbow);
+    const pole = new THREE.Vector3().copy(out).multiplyScalar(L.elbow).addScaledVector(fwd, 1 - L.elbow);
     pole.addScaledVector(toT, -pole.dot(toT)).normalize();
     const E = new THREE.Vector3().copy(s0).addScaledVector(toT, x).addScaledVector(pole, h);
     aimBone(sh, el, E, w);
     aimBone(el, hand, T, w);
   });
+  if (hang) {
+    // loose: fingers pointing down from the wrist, left in their rest curl
+    ['Left', 'Right'].forEach(side => {
+      const hand = b[side + 'Hand'], f1 = b[side + 'HandIndex1'];
+      if (!f1) return;
+      const h = hand.getWorldPosition(new THREE.Vector3());
+      aimBone(hand, f1, h.clone().addScaledVector(fwd, 0.025).add(new THREE.Vector3(0, -L.drop, 0)), w);
+    });
+    return;
+  }
   // laced: the palms turned to face each other, the fingers reaching across and curled down over the back of
   // the other hand. (The rig has only a thumb and an index chain, which carries all four fingers.)
   const fing = n => ['Index1', 'Index2', 'Index3', 'Thumb1'].map(k => b[n + 'Hand' + k]);
@@ -3320,7 +3333,7 @@ function clasp(r, w) {
   if (FS.some(f => f.some(x => !x))) return;
   const P = o => o.getWorldPosition(new THREE.Vector3());
   const LH = P(b.LeftHand), RH = P(b.RightHand);
-  const c = LH.clone().add(RH).multiplyScalar(0.5).addScaledVector(fwd, LAP.fingers).add(new THREE.Vector3(0, -0.03, 0));
+  const c = LH.clone().add(RH).multiplyScalar(0.5).addScaledVector(fwd, L.fingers).add(new THREE.Vector3(0, -0.03, 0));
   [['Left', 0, RH, LH], ['Right', 1, LH, RH]].forEach(([side, i, other, own]) => {
     const hand = b[side + 'Hand'], F = FS[i];
     const toOther = other.clone().sub(own).normalize();
@@ -3341,7 +3354,7 @@ function clasp(r, w) {
       if (k === 2) fd.copy(P(jt.children[0] || jt)).sub(P(jt));
       if (fd.lengthSq() < 1e-8) return;
       fd.normalize();
-      turnBone(jt, fd.clone().cross(n).normalize(), LAP.curl[k] * w);
+      turnBone(jt, fd.clone().cross(n).normalize(), L.curl[k] * w);
     });
     turnBone(F[3], f.clone().cross(n).normalize(), 0.35 * w);                    // the thumb folds in a little
   });
