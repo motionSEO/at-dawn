@@ -1,4 +1,5 @@
 <title>여명 AT DAWN</title>
+<meta name="claude:search" content="여명 AT DAWN은 브라우저에서 하는 2.5D 횡스크롤 시네마틱 게임 데모다. 하진을 움직여 무너진 다리, 강바닥, 지하철 터널, 거리, 들판을 지나고, 나침반으로 흑백의 과거를 보며 기억 조각 세 개를 찾는다. 어두운 안개와 모닥불 빛의 반실사 화면. Cinematic side-scrolling 3D web game, atmospheric indie adventure demo.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@400;700;800&family=Nanum+Pen+Script&family=Noto+Sans+KR:wght@400;500&display=swap">
 <style>
@@ -33,6 +34,20 @@ body { font-family: var(--sans); }
 #frame.inpast .sub, #frame.inpast .hint { color: var(--paper-ink); text-shadow: 0 0 8px rgba(255,255,255,.9); }
 #frame.inpast .sub .who { color: #55524c; }
 #frame.inpast .key { border-color: var(--paper-ink); }
+/* beside the stool at the camp: "Ctrl 앉기", at the middle of the left edge */
+.sithint {
+  display: flex; align-items: center; gap: .6em; height: 0;
+  font-size: clamp(10px, 1.05vw, 15px); color: var(--bone); text-shadow: 0 1px 6px rgba(0,0,0,.9);
+  opacity: 0; transition: opacity .4s ease, height .25s ease;
+}
+.sithint.on { opacity: .9; height: 2.6em; }
+.sithint .need svg.ic { display: block; width: 2em; height: 2em; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+.sithint .far { opacity: .65; }
+.sithint .mouse { height: 1.9em; width: auto; filter: drop-shadow(0 1px 3px rgba(0,0,0,.8)); }
+/* the column they stand in, centred on the left edge: alone, each sits exactly at the middle */
+.sidehints { position: absolute; left: 3%; top: 50%; transform: translateY(-50%); pointer-events: none; }
+#frame.inpast .sithint { color: #14120f; font-weight: 700; text-shadow: 0 0 4px #fff, 0 0 8px #fff, 0 0 14px #fff; }
+#frame.inpast .sithint.on { opacity: 1; }
 
 .hint {
   position: absolute; right: 3%; bottom: 7%; display: flex; align-items: center; gap: .6em;
@@ -196,24 +211,34 @@ body { font-family: var(--sans); }
 .bag-bar { width: 2.6em; height: 1.5px; background: rgba(232,228,218,.7); margin-top: .7em; filter: url(#chalkFine); }
 .bag-body { position: relative; display: flex; gap: clamp(16px, 2.6vw, 38px); align-items: stretch; }
 .bag-cats { display: flex; flex-direction: column; gap: clamp(10px, 1.3vw, 18px); padding-top: 2px; }
-.bag-cat { width: clamp(18px, 1.8vw, 26px); aspect-ratio: 1; padding: 0; border: 0; background: none; color: rgba(232,228,218,.32); cursor: pointer; position: relative; }
+.bag-cat { display: flex; align-items: center; gap: .6em; white-space: nowrap; font-family: var(--serif); font-weight: 700; font-size: clamp(10px, 1vw, 14px); letter-spacing: .12em; padding: 0; border: 0; background: none; color: rgba(232,228,218,.45); cursor: pointer; position: relative; }
+.bag .bag-cat svg.ic { flex: none; width: clamp(18px, 1.8vw, 26px); height: auto; aspect-ratio: 1; }
 .bag-cat.on { color: #ece8de; }
 .bag-cat.on::before { content: ''; position: absolute; left: -.7em; top: 15%; bottom: 15%; width: 1.5px; background: #ece8de; }
 .bag-cat:hover { color: rgba(232,228,218,.7); }
 .bag-grid { flex: none; width: 50%; display: grid; grid-template-columns: repeat(6, 1fr); gap: clamp(7px, 1vw, 14px); }
+/* (the chalk line is drawn on ::before, so its wobble doesn't bend the item's picture) */
 .bag-slot { position: relative; aspect-ratio: 1; padding: 23%; box-sizing: border-box; background: rgba(24,24,22,.26);
-  border: 1px solid var(--line); color: #e8e4da; filter: url(#chalkFine); transition: background .15s, border-color .15s; }
-.bag-slot.full { border-color: rgba(232,228,218,.36); cursor: pointer; }
+  color: #e8e4da; transition: background .15s; }
+.bag-slot::before { content: ''; position: absolute; inset: 0; border: 1px solid var(--line); filter: url(#chalkFine); transition: border-color .15s; pointer-events: none; }
+.bag-slot.pic { padding: 7%; }
+.bag-slot.full { cursor: pointer; }
+.bag-slot.full::before { border-color: rgba(232,228,218,.36); }
 .bag-slot.full:hover { background: rgba(242,238,229,.05); }
-.bag-slot.on { border-color: rgba(242,238,229,.92); background: rgba(242,238,229,.08); }
+.bag-slot.on { background: rgba(242,238,229,.08); }
+.bag-slot.on::before { border-color: rgba(242,238,229,.92); }
+.bag img.model { width: 100%; height: 100%; display: block; object-fit: contain; -webkit-user-drag: none; user-select: none; }
 .bag svg.ic { width: 100%; height: 100%; display: block; }
 .bag-info { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
   border-left: 1px solid var(--line); padding-left: clamp(14px, 2vw, 30px); }
 .bag-name { font-size: clamp(12px, 1.3vw, 18px); font-weight: 700; letter-spacing: .3em; padding-left: .3em; }
-.bag-big { width: 30%; aspect-ratio: 1; color: #ece8de; filter: url(#chalkFine); margin: clamp(12px, 1.8vw, 26px) 0; }
+.bag-big { width: 30%; aspect-ratio: 1; color: #ece8de; margin: clamp(12px, 1.8vw, 26px) 0; }
+.bag-big.pic { width: 48%; margin: clamp(6px, .8vw, 12px) 0; }
+.bag-slot svg.ic, .bag-big svg.ic { filter: url(#chalkFine); }
 .bag-btns { display: flex; gap: .8em; justify-content: center; }
 .bag-btn { font-family: var(--serif); font-weight: 700; font-size: clamp(10px, .9vw, 13px); letter-spacing: .25em; padding: .55em 1.5em .55em 1.75em;
   background: none; color: #ece8de; border: 1px solid rgba(232,228,218,.55); cursor: pointer; transition: background .15s; }
+@media (max-width: 760px) { .bag-btn { padding: .5em .8em; letter-spacing: .1em; } }
 .bag-btn:hover { background: rgba(242,238,229,.08); }
 .bag-btn.alt { color: rgba(232,228,218,.55); border-color: rgba(232,228,218,.2); }
 .bag-btn:focus-visible { outline: 1px solid #f2eee5; outline-offset: 3px; }
@@ -308,6 +333,13 @@ body { font-family: var(--sans); }
   <div id="frame">
     <div class="sub" id="sub"><span class="who" id="subWho"></span><span id="subText"></span></div>
     <div class="hint" id="hint"><span class="key" id="hintKey"></span><span id="hintText"></span></div>
+    <div class="sidehints">
+      <div class="sithint" id="takeHint"><svg class="mouse" viewBox="0 0 24 34" fill="none" stroke="currentColor" stroke-width="1.6" role="img" aria-label="마우스 왼쪽 버튼"><path d="M11.2 2.2V13H2.2V11a9 9 0 0 1 9-8.8z" fill="currentColor"/><rect x="2" y="2" width="20" height="30" rx="10"/><path d="M12 2v11M2 13h20"/></svg><span id="takeText"></span><span class="far" id="takeFar"></span></div>
+      <div class="sithint" id="useHint"><svg class="mouse" viewBox="0 0 24 34" fill="none" stroke="currentColor" stroke-width="1.6" role="img" aria-label="마우스 오른쪽 버튼"><path d="M12.8 2.2V13h9V11a9 9 0 0 0-9-8.8z" fill="currentColor"/><rect x="2" y="2" width="20" height="30" rx="10"/><path d="M12 2v11M2 13h20"/></svg><span id="useText"></span></div>
+      <div class="sithint" id="needHint"><span class="need" id="needIcon"></span><span id="needText"></span></div>
+      <div class="sithint" id="bagHintL"><span class="key" id="bagHintKey"></span><span id="bagHintText"></span></div>
+      <div class="sithint" id="sitHint"><span class="key" id="sitKey"></span><span id="sitText"></span></div>
+    </div>
     <div class="tally" id="tally">기억 조각 0 / 3</div>
     <div class="keyguide" id="keyGuide" aria-label="조작 안내"></div>
     <div class="chapter" id="chapter"><small id="chapterNo"></small><span id="chapterName"></span></div>
@@ -336,10 +368,10 @@ body { font-family: var(--sans); }
         <filter id="bagNoise"><feTurbulence type="fractalNoise" baseFrequency="1.5" numOctaves="2" seed="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .85 0 0 0 0 .85 0 0 0 0 .82 0 0 0 -1.7 1"/></filter>
         <filter id="bagDust"><feTurbulence type="fractalNoise" baseFrequency=".012" numOctaves="4" seed="5"/><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 -2.2 1.35"/></filter>
       </defs></svg>
-      <div class="bag" role="dialog" aria-label="배낭">
+      <div class="bag" role="dialog" aria-label="소지품">
         <svg class="grain" aria-hidden="true"><rect width="100%" height="100%" filter="url(#bagDust)" opacity=".04"/><rect width="100%" height="100%" filter="url(#bagNoise)" opacity=".1"/></svg>
         <div class="bag-head">
-          <div><div class="bag-title" data-en="Backpack">배낭</div><div class="bag-bar"></div></div>
+          <div><div class="bag-title" data-en="Belongings">소지품</div><div class="bag-bar"></div></div>
         </div>
         <div class="bag-body">
           <div class="bag-cats" id="bagCats"></div>
@@ -575,7 +607,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 renderer.localClippingEnabled = true;                // lets a prop be cut off below the ground (the subway entrance)
 frame.prepend(renderer.domElement);
 
-const camera = new THREE.PerspectiveCamera(26, ASPECT, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(26, ASPECT, 0.1, 1200);   // far enough for the sky's corners when the camera is swung round
 const present = new THREE.Scene();
 const past = new THREE.Scene();
 
@@ -1450,7 +1482,9 @@ function buildWorld(scene, era) {
   pb(scene, mat(era, P ? 0x6e1d16 : 'dark'), 0.4, 0.55, 0.22, -1.4, 0.28, -0.6);
   if (P) {
     prop(scene, 'radio', 4.3, 0, 0.9, 1.4, -0.2);
+    propSlots.radio[0].userData.collide = COLLIDE[COLLIDE.length - 1];
     prop(scene, 'jerryCan', -1.4, 0, -0.6, 1.3, 0.4);
+    propSlots.jerryCan[0].userData.collide = COLLIDE[COLLIDE.length - 1];         // gone once it's picked up (see showPickup)
   }
 
   // foreground silhouettes on the surface (closest layer, deliberately dark)
@@ -2093,6 +2127,7 @@ function collide(x, z, y) {
   const airborne = S.hop && S.hop.lift > 0.12;
   for (const c of COLLIDE) {
     if (Math.abs(c.y - y) > 2.5) continue;
+    if (c.off) continue;                                 // picked up
     if (c.low && airborne) continue;                     // a rail: he can jump it
     const R = c.pad !== undefined ? c.pad : 0.3;
     if (c.box) {
@@ -3824,15 +3859,41 @@ const STREET_CAST = [
 // giant: idle → warn (the ground shakes) → pass (the legs cross the fog) → done
 function newGiant(phase) { return { phase, t: 0, gx: GIANT.from, u: [0, 0.5], thud: 0 }; }
 
+// the things lying at the camp that he can take: in the world (both eras) until he does
+const PICKUPS = [{ kind: 'jerryCan', flag: 'canGot' }, { kind: 'radio', flag: 'radioGot' },
+  { kind: 'compass', flag: 'compassGot', size: [0.1, 0.018, 0.1], grow: 0.16 }];
+// The compass, dropped on the ground just before the bridge, once the crawl and the climb have taught him the
+// controls: until he picks it up there is no seeing the past. A small light makes it glint in the dark.
+const COMPASS_AT = { x: 58.6, z: 0.6 };
+const compassDrop = new THREE.Group();
+compassDrop.position.set(COMPASS_AT.x, 0.03, COMPASS_AT.z);
+compassDrop.scale.setScalar(1.6);
+compassDrop.add(new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 24),
+  new THREE.MeshStandardMaterial({ color: 0xb08a4a, emissive: 0xff8a30, emissiveIntensity: 0.35, metalness: 0.7, roughness: 0.35 })));
+present.add(compassDrop);
+const compassGlint = new THREE.PointLight(0xffb060, 0.9, 3.5, 2);
+compassGlint.position.set(COMPASS_AT.x, 0.55, COMPASS_AT.z + 0.3);
+present.add(compassGlint);
+propSlots.compass = [compassDrop];
+compassDrop.userData.collide = {};                                             // nothing to walk round
+function showPickup(P, on) {
+  propSlots[P.kind].forEach(g => { g.visible = on; });
+  propSlots[P.kind][0].userData.collide.off = !on;
+  if (P.kind === 'compass') compassGlint.visible = on;
+}
+
+const itemAt = new THREE.Vector3();
+const hasBag = () => S.bagGot || S.canGot || S.radioGot;                         // something to open the belongings for
+
 let S;
 function resetState() {
   S = {
     started: false, x: 1.0, y: 0, level: 'near', dir: 1, phase: 0, vel: 0, gait: 0, stepIndex: 0,
     z: 0.2, vz: 0, yaw: Math.PI / 2, camLZ: 0.2, duckStuck: false,
-    sitting: true, standT: 1, hop: null, ladder: null, compassGot: false, radio: false, radioLine: 0, radioTimer: 0, heardLines: 0,
+    sitting: true, standT: 1, sitDown: null, sitLatch: false, hop: null, ladder: null, woke: false, compassGot: false, compassTut: 0, radio: false, radioLine: 0, radioTimer: 0, heardLines: 0,
     reveal: 0, revealedBridge: false, sawCampPast: false, edgeSeen: false,
     fragments: 0, fragmentTaken: false, docOpen: '', anim: null, ended: false,
-    bagGot: false, bagOpen: false, bagOpened: false, bagHint: 0, docFromBag: false,
+    canGot: false, radioGot: false, needRadio: 0, needCompass: 0, bagGot: false, bagOpen: false, bagOpened: false, bagHint: 0, docFromBag: false,
     camX: 1.0, camY: 3.4, time: 0, sitTimer: 0,
     // segment 2
     inTunnelOnce: false, danger: 0, signalEvent: false, learnedRadio: false, listDone: false,
@@ -3849,6 +3910,7 @@ function resetState() {
   };
   sahee.userData.head.rotation.y = 0;
   fragment.visible = true; fragLight.visible = true;
+  PICKUPS.forEach(P => showPickup(P, true));
   backpack.visible = backpackLight.visible = true;
   if (typeof closeBagNow === 'function') closeBagNow();
   bandage.visible = false; bandageLight.visible = false;
@@ -3856,6 +3918,7 @@ function resetState() {
   giant.visible = false; grabHand.visible = false;
   subQueue = []; subTimer = 0; subEl.classList.remove('on');
   hint('', '', '');
+  ['sitHint', 'takeHint', 'useHint', 'needHint', 'bagHintL'].forEach(id => $(id).classList.remove('on'));
   $('tally').classList.remove('on');
   $('tally').textContent = '기억 조각 0 / 3';                   // (start() writes it in the chosen language)
   $('veil').style.opacity = '0';
@@ -3868,24 +3931,31 @@ const keys = {};
 // ---------------------------------------------------------------------------
 // controls by default: A / D move, W into the scene and S toward the camera (on a ladder, up and down; the arrows
 // work too), Shift runs, Ctrl crouches / crawls / hides, Space jumps (and takes a ladder), a left click (or F)
-// interacts (look, take, go down / up), a right click (or C) the compass, R the radio, E the bag (to come). Esc pauses.
+// interacts (look, take, go down / up), a right click (or C) the compass, R the radio, Tab (or E) his belongings. Esc pauses.
 const ACTIONS = ['left', 'right', 'up', 'down', 'run', 'crouch', 'jump', 'interact', 'compass', 'radio', 'bag'];
 const DEFAULT_KEYS = { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', run: 'ShiftLeft',
-  crouch: 'ControlLeft', jump: 'Space', interact: 'KeyF', compass: 'KeyC', radio: 'KeyR', bag: 'KeyE' };
+  crouch: 'ControlLeft', jump: 'Space', interact: 'KeyF', compass: 'KeyC', radio: 'KeyR', bag: 'Tab' };
 // the arrow keys still move him whatever the bindings; a left click interacts and a right click uses the compass
 const ALT_KEYS = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' };
-const KEYS_VERSION = 2;                          // bumped when the defaults change: older saved bindings are dropped
+const KEYS_VERSION = 3;                          // bumped when the defaults change: older saved bindings are dropped
 const store = {                                  // localStorage, which a private window or blocked storage can refuse
   get(k, d) { try { const v = localStorage.getItem('dawn.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('dawn.' + k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 const SET = Object.assign({ lang: 'ko', volume: 0.8, brightness: 1 }, store.get('settings', {}));
+if (SET.keysVer === 2) {                         // 3 only moved the bag from E to Tab: keep the player's other bindings
+  const k = SET.keys || {};
+  if (k.bag === 'KeyE' && !Object.values(k).includes('Tab')) k.bag = 'Tab';
+  SET.keysVer = 3;
+}
 if (SET.keysVer !== KEYS_VERSION) { SET.keys = {}; SET.keysVer = KEYS_VERSION; }
 SET.keys = Object.assign({}, DEFAULT_KEYS, SET.keys || {});
 const saveSettings = () => store.set('settings', SET);
 // the right-hand Shift / Ctrl / Alt / Meta count as the left ones, so a binding works with either
 const normKey = c => c.replace(/^(Shift|Control|Alt|Meta)Right$/, '$1Left');
 const held = a => !!keys[SET.keys[a]] || !!(ALT_KEYS[a] && keys[ALT_KEYS[a]]);
+// E still opens the bag too, unless the player has given E to something else
+const isBagKey = c => c === SET.keys.bag || (c === 'KeyE' && !ACTIONS.some(a => SET.keys[a] === 'KeyE'));
 const isLeft = () => held('left');
 const isRight = () => held('right');
 const isUp = () => held('up');            // into the scene, away from the camera
@@ -3906,7 +3976,7 @@ function applyBrightness() { post.uniforms.uExposure.value = Math.max(0.6, 1.7 *
 // ---------------------------------------------------------------------------
 const EN = {
   // hints
-  '라디오 끄기': 'Turn off the radio', '라디오': 'Radio', '일어나기': 'Stand up', '건너뛰기': 'Skip', '누르고 있기 · 숨기': 'Hold · hide',
+  '라디오 끄기': 'Turn off the radio', '라디오': 'Radio', '일어나기': 'Stand up', '앉기': 'Sit', '수집하기': 'Collect', '나침반으로 과거 보기': 'See the past with the compass', '현재로 돌아가기': 'Return to the present', '오는 길에 무언가 반짝였다': 'Something glinted on the way here', '라디오를 챙겨야 한다': 'I need to take the radio', '· 가까이 다가가기': '· move closer', '소지품 열기': 'Open belongings', '빨간 기름통': 'Red fuel can', '건너뛰기': 'Skip', '누르고 있기 · 숨기': 'Hold · hide',
   '과거에 숨었던 자리를 본다': 'See where someone hid, in the past', '누르고 있기 · 숙여서 지나가기': 'Hold · crawl under',
   '점프해서 올라가기': 'Jump up onto it', '나침반 열기 · 닫기': 'Open · close the compass', '과거의 다리를 본다': 'See the bridge as it was',
   '사다리 타기': 'Take the ladder', '내려갈 길은 과거에서 찾는다': 'The way down is in the past', '오르기 · 내려가기': 'Climb up · down',
@@ -3920,8 +3990,8 @@ const EN = {
   '밝기': 'Brightness', '기본값으로': 'Reset to defaults', '키를 누르세요': 'Press a key', '왼쪽으로': 'Left', '오른쪽으로': 'Right',
   '안쪽으로 · 사다리 오르기': 'Into the scene · climb', '바깥쪽으로 · 사다리 내려가기': 'Toward the camera · climb down',
   '달리기': 'Run', '기어가기 · 웅크리기 · 숨기': 'Crawl · crouch · hide', '점프 · 사다리 잡기': 'Jump · take a ladder',
-  '상호작용 (잡기, 살펴보기)': 'Interact (take, examine)', '나침반 (과거 ↔ 현재)': 'Compass (past ↔ present)', '라디오 켜기 · 끄기': 'Radio on · off', '가방 열기 · 닫기 (배낭을 주운 뒤)': 'Bag open · close (once found)',
-  '가방 열기': 'Open the bag', '배낭 줍기': 'Pick up the backpack', '가방': 'Bag', '배낭': 'Backpack', '전체': 'All', '도구': 'Tools',
+  '상호작용 (잡기, 살펴보기)': 'Interact (take, examine)', '나침반 (과거 ↔ 현재)': 'Compass (past ↔ present)', '라디오 켜기 · 끄기': 'Radio on · off', '소지품 열기 · 닫기': 'Belongings open · close',
+  '가방 열기': 'Open the bag', '배낭 줍기': 'Pick up the backpack', '가방': 'Bag', '배낭': 'Backpack', '도구': 'Tools',
   '사용': 'Use', '닫기': 'Close', '꺼내 들기': 'Take out', '켜기': 'Turn on', '끄기': 'Turn off', '비어 있음': 'Empty',
   '좌클릭 · 고르기   우클릭 · 사용': 'Left click · select   Right click · use',
   '일시정지 · 메뉴': 'Pause · menu', '이동': 'Move', '숨기 · 기어가기': 'Hide · crawl', '점프': 'Jump',
@@ -3961,7 +4031,7 @@ function renderKeyGuide() {
   cap(SET.keys.up, arrows, 'u');
   [['left', 'l'], ['down', 'd'], ['right', 'r']].forEach(([a, cls]) => cap(SET.keys[a], arrows, cls));
   [['run', '달리기'], ['crouch', '숨기 · 기어가기'], ['jump', '점프'], ['interact', '살펴보기 · 잡기'], ['compass', '나침반'],
-   ['radio', '라디오'], ...(S && S.bagGot ? [['bag', '가방']] : [])].forEach(([a, label]) => {
+   ['radio', '라디오'], ...(S && hasBag() ? [['bag', '가방']] : [])].forEach(([a, label]) => {
     const k = row(label);
     cap(SET.keys[a], k);
     if (a === 'interact' || a === 'compass') el2('span', 'cap', T(a === 'interact' ? '좌클릭' : '우클릭'), k);
@@ -4038,16 +4108,16 @@ function toast(head, text) {
 // ---------------------------------------------------------------------------
 // Saves (kept in this browser): where he is and what has happened, newest first
 // ---------------------------------------------------------------------------
-const SAVE_FLAGS = ['compassGot', 'revealedBridge', 'sawCampPast', 'edgeSeen', 'fragments', 'fragmentTaken', 'inTunnelOnce',
+const SAVE_FLAGS = ['compassGot', 'compassTut', 'revealedBridge', 'sawCampPast', 'edgeSeen', 'fragments', 'fragmentTaken', 'inTunnelOnce',
   'signalEvent', 'learnedRadio', 'listDone', 'seenCar', 'bandageTaken', 'caught', 'streetCaught', 'sawHider', 'heapTried',
-  'wallRead', 'sawWallPast', 'posterTaken', 'saheeDone', 'fieldStuck', 'sawQueue', 'bagGot', 'bagOpened'];
+  'wallRead', 'sawWallPast', 'posterTaken', 'saheeDone', 'fieldStuck', 'sawQueue', 'canGot', 'radioGot', 'bagGot', 'bagOpened'];
 const MAX_SAVES = 8;
 function placeName(level, x) {
   if (level === 'near') return x > 54 ? '구간 1 · 무너진 다리' : '구간 1 · 캠프';
   return { river: '구간 1 · 강바닥', far: '구간 1 · 건너편', tunnel: '구간 2 · 버섯 지하철',
     street: '구간 3 · 거인이 지나가는 거리', field: '구간 4 · 멈춘 행렬' }[level];
 }
-function canSave() { return S.started && !S.ended && !S.sitting && !S.anim && !S.fade && !S.ladder && !S.hop && !S.grab && !S.docOpen && !saheePlaying(); }
+function canSave() { return S.started && !S.ended && !(S.sitting && !S.woke) && !S.sitDown && !S.anim && !S.fade && !S.ladder && !S.hop && !S.grab && !S.docOpen && !saheePlaying(); }
 function saveGame() {
   if (!canSave()) return T('지금은 저장할 수 없어요');
   const flags = {};
@@ -4063,10 +4133,15 @@ function loadGame(sv) {
   const f = sv.flags || {};
   SAVE_FLAGS.forEach(k => { if (f[k] !== undefined) S[k] = f[k]; });
   S.giant = newGiant(f.giantDone ? 'done' : 'idle');
-  Object.assign(S, { level: sv.level, x: sv.x, z: sv.z, y: LEVELS[sv.level].y, sitting: false, standT: 1, compassGot: true,
+  Object.assign(S, { level: sv.level, x: sv.x, z: sv.z, y: LEVELS[sv.level].y, sitting: false, standT: 1, woke: true,
     camX: sv.x, camY: LEVELS[sv.level].y + 1.2, camD: 9, checkpoint: { level: sv.level, x: sv.x } });
   if (S.saheeDone) S.saheeT = 999;
   fragment.visible = fragLight.visible = !S.fragmentTaken;
+  if (f.compassGot !== false || sv.level !== 'near') S.compassGot = true;       // (he always had it before it lay by the bridge)
+  if (f.compassTut === undefined) S.compassTut = 2;
+  // saved before it could be picked up, or already past the camp without it: he has it
+  if (f.radioGot === undefined || sv.level !== 'near' || sv.x > RADIO.gate + 0.05) S.radioGot = true;
+  PICKUPS.forEach(P => showPickup(P, !S[P.flag]));
   backpack.visible = backpackLight.visible = !S.bagGot;
   bandage.visible = bandageLight.visible = S.seenCar && !S.bandageTaken;
   poster.visible = posterLight.visible = !S.posterTaken;
@@ -4168,7 +4243,7 @@ function renderPanel() {
     el2('div', 'group', T('조작키'), body);
     const names = { left: '왼쪽으로', right: '오른쪽으로', up: '안쪽으로 · 사다리 오르기', down: '바깥쪽으로 · 사다리 내려가기', run: '달리기',
       crouch: '기어가기 · 웅크리기 · 숨기', jump: '점프 · 사다리 잡기', interact: '상호작용 (잡기, 살펴보기)', compass: '나침반 (과거 ↔ 현재)',
-      radio: '라디오 켜기 · 끄기', bag: '가방 열기 · 닫기 (배낭을 주운 뒤)' };
+      radio: '라디오 켜기 · 끄기', bag: '소지품 열기 · 닫기' };
     ACTIONS.forEach(a => {
       const row = el2('div', 'row', undefined, body);
       el2('span', '', T(names[a]), row);
@@ -4252,7 +4327,7 @@ $('quitBack').addEventListener('click', toMainMenu);
 applyLanguage();
 applyBrightness();
 const saheePlaying = () => S.saheeT >= 0 && !S.saheeDone;
-const busy = () => S.anim || S.fade || S.docOpen || S.bagOpen || S.ended || S.grab || saheePlaying();
+const busy = () => S.anim || S.sitDown || S.fade || S.docOpen || S.bagOpen || S.ended || S.grab || saheePlaying();
 
 function start(force = false, intro = false) {
   if (S.started || (!READY && !force)) return;                 // still loading: the title holds
@@ -4264,7 +4339,7 @@ function start(force = false, intro = false) {
   $('tally').textContent = T('기억 조각') + ' ' + S.fragments + ' / 3';
   if (audio.ctx && audio.ctx.state === 'suspended') audio.ctx.resume();
   $('titleScreen').classList.add('fade');
-  $('editToggle').hidden = false;                 // the title screen shows nothing but the logo
+  // (the map editor's button stays hidden; ` or F2 still opens the editor)
 }
 
 // ---------------------------------------------------------------------------
@@ -4542,8 +4617,13 @@ function introCamera(shake) {
   camera.lookAt(_iL);
 }
 
+// Until he picks it up, the radio plays where it stands: he can reach its switch from the fire, and walking off
+// leaves it behind (RADIO.far: where it's out of earshot)
+const RADIO = { reach: 4.5, far: 9, gate: 9 };                                   // gate: how far (x) he goes without it
+const radioDist = () => { propSlots.radio[0].getWorldPosition(itemAt); return S.level === 'near' ? Math.hypot(S.x - itemAt.x, S.z - itemAt.z) : Infinity; };
 function toggleRadio() {
   if (S.docOpen || S.ended || S.fade) return;
+  if (!S.radioGot && radioDist() > RADIO.reach) return;
   S.radio = !S.radio;
   blip(S.radio ? 1400 : 600, 0.08, 0.25);
   if (S.radio) { S.radioTimer = 0.6; }
@@ -4561,7 +4641,7 @@ const ICON = (() => {
     paper: s('<path d="M16 8h24l8 8v40H16z"/><path d="M40 8v8h8"/><path d="M22 24h20M22 30h20M22 36h13"/><circle cx="38" cy="47" r="5"/>'),
     bandage: s('<path d="M10 42c8-14 20-20 34-18"/><path d="M14 48c8-12 18-17 32-15"/><path d="M44 24c6 1 9 5 8 9s-5 5-8 3"/><path d="M21 40l4 5M29 35l3 5" stroke-width="1.6"/><path d="M33 30c3 1 3 5 0 6-2-1-2-4 0-6z" fill="currentColor" stroke-width="1"/>'),
     poster: s('<path d="M14 10h36l-3 14 4 10-5 8 3 12H14z"/><path d="M24 36c4 4 12 4 16 0"/><path d="M22 19h14" stroke-width="1.6"/>'),
-    all: s('<path d="M22 22c0-7 4-11 10-11s10 4 10 11"/><rect x="14" y="22" width="36" height="34" rx="6"/><path d="M22 38h20v11H22z"/><path d="M14 31h36"/>'),
+    can: s('<path d="M14 20l8-8h28v44H14z"/><path d="M28 12V7h16v5"/><path d="M14 20l-4-4 7-7 5 3"/><path d="M21 27l22 22M43 27L21 49"/>'),
     tool: s('<path d="M41 10a10 10 0 0 0-9 14L12 44a4 4 0 0 0 6 6l20-20a10 10 0 0 0 14-9l-6 6-6-2-2-6z"/>'),
     memory: s('<rect x="10" y="18" width="32" height="36" transform="rotate(-7 26 36)"/><rect x="22" y="10" width="32" height="36"/><path d="M27 38l7-9 6 6 4-4 6 7"/>'),
   };
@@ -4569,22 +4649,99 @@ const ICON = (() => {
 const BAG_ITEMS = [
   { cat: 'tool', icon: 'compass', name: '나침반', desc: '바늘이 북쪽이 아닌 곳을 가리킨다. 열면 이곳의 과거가 보인다.', has: () => S.compassGot,
     label: () => S.compassOn ? '닫기' : '꺼내 들기', use: () => toggleCompass() },
-  { cat: 'tool', icon: 'radio', name: '휴대용 라디오', desc: '잡음 사이로 방송이 섞여 든다. 소리는 그것들을 부른다.', has: () => true,
+  { cat: 'tool', icon: 'radio', name: '휴대용 라디오', desc: '잡음 사이로 방송이 섞여 든다. 소리는 그것들을 부른다.', has: () => S.radioGot,
     label: () => S.radio ? '끄기' : '켜기', use: () => toggleRadio() },
+  { cat: 'tool', icon: 'can', name: '빨간 기름통', desc: '캠프 의자 옆에 놓여 있던 기름통.', has: () => S.canGot },
   { cat: 'memory', icon: 'paper', name: '참가 신청서', desc: '의료지원프로젝트 참가 신청서. 신청인 칸에 하진의 이름.', has: () => S.fragmentTaken, doc: 'docScreen' },
   { cat: 'memory', icon: 'bandage', name: '피 묻은 붕대 조각', desc: '두 번 접어 묶은 매듭. 하진이 가르쳐 준 그대로.', has: () => S.bandageTaken, doc: 'bandageScreen' },
   { cat: 'memory', icon: 'poster', name: '찢어진 포스터', desc: '영원히 사는 인간. 책임연구원 임사희.', has: () => S.posterTaken, doc: 'posterScreen' },
 ];
-const BAG = { cat: 'all', sel: 0 };
-const bagList = () => BAG_ITEMS.filter(it => it.has() && (BAG.cat === 'all' || it.cat === BAG.cat));
+// Each item's picture is its real model: the very mesh that stands in the world (or that he holds), turned 45° and
+// rendered once by the game's renderer, then kept. tilt: how far the camera looks down on it (flat things more);
+// lit: how strongly it's lit (pale things less, or they'd burn out).
+const MODEL_OF = {
+  compass: { get: () => new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.018, 40), compassMat), tilt: 45, lit: 0.75 },
+  radio: { get: () => propSlots.radio[0].children[1], tilt: 25 },
+  can: { get: () => propSlots.jerryCan[0].children[1], tilt: 25 },
+  paper: { get: () => fragment, tilt: 45, lit: 0.24 },
+  bandage: { get: () => bandage, tilt: 45, lit: 0.24 },
+  poster: { get: () => poster, tilt: 12, lit: 0.16 },
+};
+const PIC = { px: 384, over: 2, fill: 0.94, gain: 1.7, urls: {}, scene: null };
+function itemPicture(icon) {
+  if (PIC.urls[icon]) return PIC.urls[icon];
+  const M = MODEL_OF[icon], src = M && M.get();
+  if (!src) return '';                                                          // not loaded (yet): the drawn icon stands in
+  if (!PIC.scene) {
+    PIC.scene = new THREE.Scene();
+    const light = (c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); PIC.scene.add(l); };
+    PIC.scene.add(new THREE.HemisphereLight(0xdfe6f0, 0x4a4036, 0.9));
+    light(0xfff0dc, 2.1, -2, 3, 4); light(0x9db8d8, 0.9, 4, 2, -2);
+  }
+  PIC.scene.traverse(o => { if (o.isLight) { o.userData.k = o.userData.k || o.intensity; o.intensity = o.userData.k * (M.lit || 1); } });
+  // a copy on a turntable: centred, a quarter turn halved
+  const m = src.clone(), table = new THREE.Group(), mats = [];
+  m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0);
+  m.traverse(o => {
+    if (!o.isMesh) return;
+    o.material = o.material.clone(); o.material.fog = false; mats.push(o.material);
+  });
+  table.add(m);
+  const bb = new THREE.Box3().setFromObject(m), mid = bb.getCenter(new THREE.Vector3()), R = bb.getSize(new THREE.Vector3()).length() / 2;
+  m.position.sub(mid); bb.min.sub(mid); bb.max.sub(mid);
+  table.rotation.y = Math.PI / 4;
+  PIC.scene.add(table);
+  table.updateMatrixWorld(true);
+  const cam = new THREE.PerspectiveCamera(26, 1, 0.01, 100), a = M.tilt * Math.PI / 180, far = R / Math.sin(13 * Math.PI / 180) * 1.1;
+  cam.position.set(0, Math.sin(a) * far, Math.cos(a) * far);
+  cam.lookAt(0, 0, 0); cam.updateMatrixWorld();
+  // fill the square with it: frame the corners of its box as the camera sees them
+  const lo = new THREE.Vector2(9, 9), hi = new THREE.Vector2(-9, -9), v = new THREE.Vector3();
+  for (let i = 0; i < 8; i++) {
+    v.set(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(table.matrixWorld).project(cam);
+    lo.min(v); hi.max(v);
+  }
+  const k = 2 * PIC.fill / Math.max(hi.x - lo.x, hi.y - lo.y), cx = (lo.x + hi.x) / 2, cy = (lo.y + hi.y) / 2;
+  cam.projectionMatrix.premultiply(new THREE.Matrix4().set(k, 0, 0, -cx * k, 0, k, 0, -cy * k, 0, 0, 1, 0, 0, 0, 0, 1));
+  cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+  const n = PIC.px * PIC.over, rt = new THREE.WebGLRenderTarget(n, n), px = new Uint8Array(n * n * 4);
+  const was = renderer.getRenderTarget(), col = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+  renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear();
+  renderer.render(PIC.scene, cam);
+  renderer.readRenderTargetPixels(rt, 0, 0, n, n, px);
+  renderer.setRenderTarget(was); renderer.setClearColor(col, alpha);
+  PIC.scene.remove(table); rt.dispose(); mats.forEach(x => x.dispose());
+  // upright, with the same lift of the shadows the present gets on screen, then halved to smooth the edges
+  const big = document.createElement('canvas'), out = document.createElement('canvas');
+  big.width = big.height = n; out.width = out.height = PIC.px;
+  const g = big.getContext('2d'), im = g.createImageData(n, n), g2 = out.getContext('2d');
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+    const i = (y * n + x) * 4, j = ((n - 1 - y) * n + x) * 4;
+    for (let c = 0; c < 3; c++) { const q = px[j + c] / 255; im.data[i + c] = 255 * q * PIC.gain / (1 + q * (PIC.gain - 1)); }
+    im.data[i + 3] = px[j + 3];
+  }
+  g.putImageData(im, 0, 0);
+  g2.imageSmoothingQuality = 'high';
+  g2.drawImage(big, 0, 0, PIC.px, PIC.px);
+  return PIC.urls[icon] = out.toDataURL();
+}
+// puts an item's picture (or, without its model, its drawn icon) into a slot or the large view
+function showItem(el, it) {
+  const url = it ? itemPicture(it.icon) : '';
+  el.classList.toggle('pic', !!url);
+  el.innerHTML = !it ? '' : url ? `<img class="model" alt="" draggable="false" src="${url}">` : ICON[it.icon];
+}
+const BAG_CATS = [['tool', '도구'], ['memory', '기억 조각']];
+const BAG = { cat: 'tool', sel: 0 };
+const bagList = () => BAG_ITEMS.filter(it => it.has() && it.cat === BAG.cat);
 function renderBag() {
   const list = bagList();
   BAG.sel = Math.max(0, Math.min(BAG.sel, list.length - 1));
   const cats = $('bagCats');
   cats.innerHTML = '';
-  [['all', '전체'], ['tool', '도구'], ['memory', '기억 조각']].forEach(([c, label]) => {
+  BAG_CATS.forEach(([c, label]) => {
     const b = el2('button', 'bag-cat' + (BAG.cat === c ? ' on' : ''), undefined, cats);
-    b.type = 'button'; b.innerHTML = ICON[c]; b.title = T(label); b.setAttribute('aria-label', T(label));
+    b.type = 'button'; b.innerHTML = ICON[c]; el2('span', '', T(label), b);
     b.addEventListener('click', () => { BAG.cat = c; BAG.sel = 0; renderBag(); });
   });
   const grid = $('bagGrid');
@@ -4593,20 +4750,21 @@ function renderBag() {
     const it = list[i];
     const el = el2('div', 'bag-slot' + (it ? ' full' : '') + (it && i === BAG.sel ? ' on' : ''), undefined, grid);
     if (!it) continue;
-    el.innerHTML = ICON[it.icon];
+    showItem(el, it);
     el.title = T(it.name);
     el.addEventListener('mousedown', e => { e.stopPropagation(); BAG.sel = i; renderBag(); if (e.button === 2) bagUse(); });
     el.addEventListener('dblclick', bagUse);
   }
   const it = list[BAG.sel];
   $('bagName').textContent = it ? T(it.name) : T('비어 있음');
-  $('bagBig').innerHTML = it ? ICON[it.icon] : '';
+  showItem($('bagBig'), it);
   const use = $('bagUseBtn');
-  use.style.visibility = it ? '' : 'hidden';
-  use.textContent = it ? T(it.doc ? '살펴보기' : it.label()) : '';
+  const usable = !!it && !!(it.doc || it.use);                                     // some things are only carried
+  use.style.visibility = usable ? '' : 'hidden';
+  use.textContent = usable ? T(it.doc ? '살펴보기' : it.label()) : '';
 }
 function openBag() {
-  if (!S.bagGot || S.bagOpen || busy() || S.intro || !S.started || menuOpen()) return;
+  if (!hasBag() || S.bagOpen || busy() || S.intro || !S.started || menuOpen()) return;
   S.bagOpen = true; S.bagOpened = true; S.bagHint = 0;
   for (const k in keys) keys[k] = false;
   renderBag();
@@ -4617,7 +4775,7 @@ function closeBagNow() { if (S) S.bagOpen = false; $('bagScreen').classList.add(
 function closeBag() { if (!S.bagOpen) return; closeBagNow(); blip(220, 0.12, 0.1, 1); }
 function bagUse() {
   const it = bagList()[BAG.sel];
-  if (!it) return;
+  if (!it || !(it.doc || it.use)) return;
   closeBagNow();
   if (it.doc) { S.docFromBag = true; openDoc(it.doc); }
   else it.use();
@@ -4625,11 +4783,18 @@ function bagUse() {
 function bagKey(e, code) {
   const is = (a, arrow) => code === SET.keys[a] || e.code === arrow;
   const n = bagList().length, move = d => { if (n) { BAG.sel = Math.max(0, Math.min(n - 1, BAG.sel + d)); renderBag(); } };
-  if (e.code === 'Escape' || code === SET.keys.bag) closeBag();
+  // up from the top row or down from the bottom one: the other category (they stand one above the other)
+  const row = d => {
+    const last = Math.max(0, Math.floor((n - 1) / 6)), r = Math.floor(BAG.sel / 6) + d;
+    if (r >= 0 && r <= last) { move(d * 6); return; }
+    const c = BAG_CATS[BAG_CATS.findIndex(x => x[0] === BAG.cat) + d];
+    if (c) { BAG.cat = c[0]; BAG.sel = 0; renderBag(); }
+  };
+  if (e.code === 'Escape' || isBagKey(code)) closeBag();
   else if (is('left', 'ArrowLeft')) move(-1);
   else if (is('right', 'ArrowRight')) move(1);
-  else if (is('up', 'ArrowUp')) move(-6);
-  else if (is('down', 'ArrowDown')) move(6);
+  else if (is('up', 'ArrowUp')) row(-1);
+  else if (is('down', 'ArrowDown')) row(1);
   else if (code === SET.keys.interact || code === SET.keys.jump || e.code === 'Enter') bagUse();
 }
 $('bagUseBtn').addEventListener('click', bagUse);
@@ -4774,9 +4939,57 @@ function groundHere(x, z) {
 }
 
 const nearBag = () => Math.abs(S.x - BAG_X) < 1.3 && S.z < BAG_Z + 2.2 && S.z > BAG_Z - 1.2;
+// The fuel can and the radio: with the pointer on one, the left edge says it can be collected; near it, a left click takes it.
+const PICK = { near: 1.5, grow: 0.07 };                                           // m he reaches it from; slack round it for the pointer
+const canPick = () => S.started && !S.intro && !S.ended && S.level === 'near' && !S.compassOn && S.reveal < 0.1;
+const isNear = P => { propSlots[P.kind][0].getWorldPosition(itemAt); return Math.hypot(S.x - itemAt.x, S.z - itemAt.z) < PICK.near; };
+const canRay = new THREE.Raycaster(), canBox = new THREE.Box3(), canInv = new THREE.Matrix4();
+function pointerOn(P) {
+  if (!mouse.in) return false;
+  const g = propSlots[P.kind][0], [w, h, d] = P.size || PROPS[P.kind].size, k = P.grow || PICK.grow;
+  g.updateWorldMatrix(true, false);
+  camera.updateMatrixWorld();
+  canRay.setFromCamera(mouse, camera);
+  canRay.ray.applyMatrix4(canInv.copy(g.matrixWorld).invert());
+  canBox.min.set(-w / 2 - k, 0, -d / 2 - k); canBox.max.set(w / 2 + k, h + k, d / 2 + k);
+  return canRay.ray.intersectsBox(canBox);
+}
+function updateItemHints() {
+  const free = !menuOpen() && !S.docOpen && !S.bagOpen && !S.fade;
+  const over = free && canPick() ? PICKUPS.find(P => !S[P.flag] && pointerOn(P)) : undefined;
+  if (over) { $('takeText').textContent = T('수집하기'); $('takeFar').textContent = isNear(over) ? '' : T('· 가까이 다가가기'); }
+  $('takeHint').classList.toggle('on', !!over);
+  frame.style.cursor = over ? 'pointer' : '';
+  // the compass: how to look into the past the first time, then how to come back
+  if (S.compassTut === 0 && S.compassGot && S.reveal > 1) S.compassTut = 1;
+  if (S.compassTut === 1 && !S.compassOn && S.reveal < 0.3) S.compassTut = 2;
+  const use = free && S.compassGot && S.compassTut < 2 && !S.ended;
+  if (use) $('useText').textContent = T(S.compassOn ? '현재로 돌아가기' : '나침반으로 과거 보기');
+  $('useHint').classList.toggle('on', use);
+  // what he can't go on without: the radio at the camp's edge, the compass at the broken end of the bridge
+  const lack = !S.radioGot && S.needRadio > 0 ? 'radio' : !S.compassGot && S.needCompass > 0 ? 'compass' : '';
+  const need = free && !!lack && !S.ended;
+  if (need && $('needIcon').dataset.icon !== lack) { $('needIcon').innerHTML = ICON[lack]; $('needIcon').dataset.icon = lack; }
+  if (need) $('needText').textContent = T(lack === 'radio' ? '라디오를 챙겨야 한다' : '오는 길에 무언가 반짝였다');
+  $('needHint').classList.toggle('on', need);
+  const bag = free && (S.canGot || S.radioGot) && !S.bagOpened && !S.ended;                     // until he has looked inside once
+  if (bag) { $('bagHintKey').textContent = K('bag'); $('bagHintText').textContent = T('소지품 열기'); }
+  $('bagHintL').classList.toggle('on', bag);
+}
+
 function interact() {
   if (S.docOpen) { closeDoc(); return; }
   if (busy()) return;
+  const P = !S.sitting && !S.bagOpen && canPick() && PICKUPS.find(p => !S[p.flag] && isNear(p));
+  if (P) {
+    S[P.flag] = true;
+    BAG.cat = 'tool';                                                            // so it's there when he looks
+    showPickup(P, false);
+    blip(190, 0.22, 0.2, 1); blip(520, 0.1, 0.08);
+    if (P.kind === 'compass') { blip(2400, 0.05, 0.3); setTimeout(() => blip(2000, 0.05, 0.2), 120); }
+    renderKeyGuide();
+    return;
+  }
   // (going down into the subway and back up to the street: X / click)
   if (S.level === 'far' && Math.abs(S.x - ENTRY_X) < ENTRY_R) { enterTunnel(); return; }
   if (S.level === 'tunnel' && S.x > TUNNEL_EXIT - 2.5) { exitTunnel(); return; }
@@ -4811,6 +5024,43 @@ function interact() {
   }
 }
 
+// The stool at the camp: near it, Ctrl sits him down again. He walks to the front of it (round the side when he's
+// behind), turns to the fire and lowers himself: getting up, played backwards. Moving gets him up as before.
+const SEAT = { x: 1.0, z: 0.2, near: 1.5, speed: 1.15, turn: 0.4, side: 0.72 };
+const seatNear = () => S.level === 'near' && Math.hypot(S.x - SEAT.x, S.z - SEAT.z) < SEAT.near;
+const canSit = () => S.started && !S.intro && !S.sitting && S.standT >= 1 && !S.hop && !S.ladder && !busy() && S.ck < 0.3 && seatNear();
+function sitDown() {
+  if (!canSit()) return;
+  const feet = { x: SEAT.x + MIX.sitBack + MIX.sitFeet, z: SEAT.z }, path = [feet];
+  if (S.x < SEAT.x + 0.2) path.unshift({ x: SEAT.x + 0.1, z: SEAT.z + (S.z < SEAT.z ? -1 : 1) * SEAT.side });
+  S.sitDown = { path, t: 0 };
+  S.compassOn = false;
+  S.vel = S.vz = 0;
+}
+// one frame of it; returns how far he walked
+function updateSitDown(dt) {
+  const D = S.sitDown, to = D.path[0];
+  if (to) {
+    const dx = to.x - S.x, dz = to.z - S.z, d = Math.hypot(dx, dz), step = Math.min(d, SEAT.speed * dt);
+    if (d > 0.02) { S.x += dx / d * step; S.z += dz / d * step; if (d > 0.06) S.yaw = Math.atan2(dx, dz); }
+    if (d - step <= 0.02) D.path.shift();
+    S.gait += (SEAT.speed / GAIT.walk - S.gait) * Math.min(1, dt * 8);
+    return step;
+  }
+  S.gait *= Math.max(0, 1 - dt * 10);
+  S.yaw = Math.PI / 2; S.dir = 1;                                                 // to the fire
+  D.t += dt;
+  if (D.t < SEAT.turn) return 0;
+  S.standT = Math.max(0, S.standT - dt / STAND.dur);
+  if (S.standT === 0) { S.sitting = true; S.standT = 1; S.sitDown = null; S.sitLatch = true; S.gait = 0; }
+  return 0;
+}
+function updateSitHint() {
+  const on = canSit();
+  if (on) { $('sitKey').textContent = K('crouch'); $('sitText').textContent = T('앉기'); }
+  $('sitHint').classList.toggle('on', on);
+}
+
 window.addEventListener('keydown', e => {
   if (e.target && e.target.closest && e.target.closest('#editor')) return;     // typing in the editor doesn't play the game
   const code = normKey(e.code);
@@ -4827,13 +5077,15 @@ window.addEventListener('keydown', e => {
   if (S.intro) { e.preventDefault(); if (!e.repeat && /^(Escape|Enter|Space)$/.test(e.code)) endIntro(); return; }   // the opening: only skipping
   if (S.bagOpen) { e.preventDefault(); if (!e.repeat) bagKey(e, code); return; }                  // the bag: its own keys
   if (e.code === 'Escape') { e.preventDefault(); if (S.docOpen) interact(); else setPaused(true); return; }
+  if (S.docOpen && e.code === 'KeyX') { e.preventDefault(); if (!e.repeat) closeDoc(); return; }   // the papers say "X 닫기"
   keys[code] = true;
   if (e.repeat) return;
   if (code === SET.keys.radio) toggleRadio();
   if (code === SET.keys.compass) toggleCompass();
   if (code === SET.keys.interact) interact();
   if (code === SET.keys.jump) act();
-  if (code === SET.keys.bag) openBag();
+  if (code === SET.keys.crouch) sitDown();
+  if (isBagKey(code)) openBag();
 });
 window.addEventListener('keyup', e => { keys[normKey(e.code)] = false; });
 // left click: grab / examine. Where the pointer sits in the frame steers the look (see the camera)
@@ -4853,7 +5105,7 @@ frame.addEventListener('mousemove', e => {
 frame.addEventListener('mouseleave', () => { mouse.in = false; });
 // C opens the compass and it stays open (the past stays on screen) until C is pressed again
 function toggleCompass() {
-  if (!S.compassGot || S.docOpen || saheePlaying()) return;
+  if (!S.compassGot || S.docOpen || S.sitting || S.sitDown || saheePlaying()) return;
   S.compassOn = !S.compassOn;
   if (!S.compassOn) blip(2000, 0.05, 0.2);
 }
@@ -4956,16 +5208,16 @@ function update(dt) {
     // put somewhere else while on a ladder (caught, a checkpoint): he's off it
     if (S.ladder && (S.level !== 'river' || Math.abs(S.x - S.ladder.L.x) > 1.5)) S.ladder = null;
     // getting up from the stool takes a moment: he can't walk off until he's on his feet
-    if (S.standT < 1) { S.standT = Math.min(1, S.standT + dt / STAND.dur); ix = iz = 0; }
-    if (S.sitting) {
-      if (ix !== 0 || iz !== 0) {
+    if (S.standT < 1 && !S.sitDown) { S.standT = Math.min(1, S.standT + dt / STAND.dur); ix = iz = 0; }
+    if (S.sitLatch && !ix && !iz) S.sitLatch = false;            // a key held since before he sat doesn't get him up again
+    if (S.sitDown) travelled = updateSitDown(dt);
+    else if (S.sitting) {
+      if (!S.sitLatch && (ix !== 0 || iz !== 0)) {
         S.sitting = false;
         S.standT = 0;
         S.x = 1.0 + MIX.sitBack + MIX.sitFeet;                // stand up where his feet are, in front of the stool
         S.z = 0.2;
-        S.compassGot = true;
-        blip(2400, 0.05, 0.3);
-        setTimeout(() => blip(2000, 0.05, 0.2), 120);
+        S.woke = true;
       }
     } else if (S.ladder) {
       // on a ladder: up with W, down with S; let go and he finishes the rung
@@ -5005,6 +5257,11 @@ function update(dt) {
       if (street && S.giant.phase !== 'done') { if (S.x < HEAP_X) hi = HEAP_X - 1.6; else lo = HEAP_X + 1.6; }
       if (field && !S.saheeDone) hi = SAHEE_X + 3;      // the fog gives no way on until the past has shown it
       if (field && !S.saheeDone && S.x >= hi - 0.05 && ix > 0 && !S.fieldStuck) S.fieldStuck = true;
+      // he doesn't leave the camp without the radio (the tunnel's signal, and what it teaches, need it)
+      const noRadio = !S.radioGot && S.level === 'near' && S.x < RADIO.gate + 0.1;
+      if (noRadio) hi = Math.min(hi, RADIO.gate);
+      S.needRadio = noRadio && ix > 0 && S.x > RADIO.gate - 0.1 ? 4 : Math.max(0, S.needRadio - dt);
+      S.needCompass = !S.compassGot && S.level === 'near' && S.x > 70 ? 4 : Math.max(0, S.needCompass - dt);
       let nx = Math.max(lo, Math.min(hi, S.x + S.vel * dt));
       if (nx === lo || nx === hi) S.vel *= 0.5;
       if (street && S.hop && S.hop.lift > 0 && Math.abs(nx - HEAP_X) < 1.7 && S.giant.phase !== 'done' && !S.heapTried) {
@@ -5088,6 +5345,7 @@ function update(dt) {
   // (the jump clip lifts the Mixamo Hajin itself; only the stand-in rig is raised by hand)
   placeHajin(kind, S.sitting ? 1.0 : S.x, S.y + (S.hop && !mixRigs ? S.hop.lift : 0), S.dir, dt);
 
+  if (S.radio && !S.radioGot && !S.intro && radioDist() > RADIO.far) { S.radio = false; subQueue = subQueue.filter(l => l.kind !== 'radio'); }
   // radio broadcasts: news on the surface, the survivors' list underground
   if (S.radio) {
     S.radioTimer -= dt;
@@ -5172,13 +5430,15 @@ function update(dt) {
   }
 
   // story beats and hints
+  updateSitHint();
+  updateItemHints();
   const giantNear = street && (G.phase === 'warn' || G.phase === 'pass');
   if (S.intro) {
     // (the cinematic shows its own skip hint)
   } else if (S.fade || S.grab || S.docOpen || S.bagOpen || saheePlaying()) {
     hint('', '', '');
   } else if (field && !S.saheeDone && (S.fieldStuck || !S.sawQueue)) {
-    hint(S.fieldStuck ? 'fieldStuck' : 'fieldQ', 'F', S.fieldStuck ? '나침반 · 행렬을 따라간다' : '나침반', true);
+    hint(S.fieldStuck ? 'fieldStuck' : 'fieldQ', K('compass'), S.fieldStuck ? '나침반 · 행렬을 따라간다' : '나침반', true);
   } else if (giantNear) {
     if (S.radio) hint('radioOffSt', K('radio'), '라디오 끄기', true);
     else if (S.cover) hint('', '', '');
@@ -5198,7 +5458,7 @@ function update(dt) {
   } else if (S.compassGot && !S.sawCampPast && S.level === 'near' && S.x < 50) {
     hint('compass', K('compass'), '나침반 열기 · 닫기', true);
     if (S.reveal > 1.0) { S.sawCampPast = true; say('하진', '…또 이쪽이야.', 3.0); }
-  } else if (S.level === 'near' && S.x > 71.5 && !S.revealedBridge) {
+  } else if (S.level === 'near' && S.x > 71.5 && S.compassGot && !S.revealedBridge) {
     if (!S.edgeSeen) { S.edgeSeen = true; say('하진', '끊겼네.', 2.4); }
     hint('edge', K('compass'), '과거의 다리를 본다', true);
   } else if (!S.anim && !S.ladder && ladderNear()) {
@@ -5237,7 +5497,7 @@ function update(dt) {
     say('하진', '…다리 아래.', 2.6);
     say('하진', '저 계단으로 내려갔던 거야.', 3.0);
   }
-  if (tunnel && !S.signalEvent && S.x > SIGNAL_X) {
+  if (tunnel && S.radioGot && !S.signalEvent && S.x > SIGNAL_X) {
     // the radio finds a strong signal by itself: the first lesson that sound is dangerous here
     S.signalEvent = true;
     S.radio = true; S.radioLine = 0; S.radioTimer = 0.4;
@@ -5348,7 +5608,8 @@ function update(dt) {
   }
 
   // framing follows what the scene is about: wide when the giant walks, tight in narrow places
-  const overBridge = S.level === 'near' && S.x > 54;
+  const finding = S.level === 'near' && !S.compassGot && Math.abs(S.x - COMPASS_AT.x) < 7;   // the compass on the ground: close, looking down
+  const overBridge = S.level === 'near' && S.x > 54 && !finding;
   const inCar = tunnel && Math.abs(S.x - CAR_X) < 9;
   // Little Nightmares framing: play sits close to Hajin, and every place gets its own angle. shot: distance;
   // tilt: how far it looks down; yaw: how far it swings off the pure side view (negative: from the left,
@@ -5359,6 +5620,7 @@ function update(dt) {
   let shot = 9, lift = 0, lead = 0, tilt = 0.22, yaw = -0.22;
   if (S.sitting) { shot = 6.5; tilt = 0.1; yaw = 0.3; }                          // the camp: almost a portrait
   else if (farLadder) { shot = 7.5; tilt = 0.08; yaw = -Math.PI / 4; }           // up the far ladder: from the left, 45° on to him
+  else if (finding) { shot = 6.5; tilt = 0.3; yaw = -0.12; }
   else if (overBridge) { shot = 26; tilt = 0.3; yaw = -0.38; }                  // the broken bridge: the whole gap at once
   else if (river) {                                                              // under the bridge, looking up into it...
     shot = 9.5; tilt = 0.14; yaw = 0.26;
@@ -5410,7 +5672,8 @@ function update(dt) {
   // aim a little ahead of him (more when running), at chest height in close shots
   let tx = S.ladder ? S.x + S.look.x * 2.4                                     // on a ladder: on him, not ahead
     : S.x + S.dir * 0.9 * Math.min(2, S.camD / 9) + S.vel * 0.45 + lead + S.look.x * 2.4;
-  const ty = S.y + 1.05 + (S.ladder ? CLIMB.foot : 0) + (S.camD - 9) * 0.1      // (on a ladder S.y sits below his feet) + (overBridge ? -3 : tunnel ? -0.2 : 0) + lift + S.look.y * (S.look.y > 0 ? 1.5 : 1.0);
+  const ty = S.y + 1.05 + (S.ladder ? CLIMB.foot : 0) + (S.camD - 9) * 0.1      // (on a ladder S.y sits below his feet)
+    + (overBridge ? -3 : tunnel ? -0.2 : 0) + lift + S.look.y * (S.look.y > 0 ? 1.5 : 1.0);
   // never show past the ends of the walkable map: the frame stops a little inside the wreckage walls
   if (S.camD < 16) {
     const L = LEVELS[S.level], halfW = dist * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * ASPECT * 0.85;
@@ -5652,7 +5915,7 @@ function showSelection() {
 function goTo(id) {
   const M = MODULES[id], g = M.groups.present || M.groups.past, L = LEVELS[M.level];
   if (!S.started) start(true);                                // (the editor and debug can start before loading ends)
-  Object.assign(S, { level: M.level, y: L.y, x: Math.max(L.min, Math.min(L.max, g.position.x)), vel: 0, anim: null, ladder: null, sitting: false, compassGot: true });
+  Object.assign(S, { level: M.level, y: L.y, x: Math.max(L.min, Math.min(L.max, g.position.x)), vel: 0, anim: null, ladder: null, sitting: false, sitDown: null, standT: 1, compassGot: true });
   S.checkpoint = { level: S.level, x: S.x };       // getting caught after a jump returns here
   S.camX = S.x; S.camY = S.y + 1.2;
 }
